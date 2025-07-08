@@ -11,4 +11,4 @@ architecture-beta
     disk1:T -- B:server
     disk2:T -- B:db
 ```
-<--[Click to Open Interactive Diagram](common.puml)-->
+<--[Click to Open Interactive Diagram](./puml/common.puml)-->
