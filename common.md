@@ -1,3 +1,4 @@
+<!--
 @startuml
     !include <aws/common>
     !include <aws/Storage/AmazonS3/AmazonS3>
@@ -7,3 +8,4 @@
     AMAZONS3(s3_partner,"Vendor's S3")
     s3_internal <- s3_partner
 @enduml
+-->
