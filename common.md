@@ -1,5 +1,8 @@
-<!--
-@startuml
+Regular **Markdown** here.
+
+<div hidden>
+```
+@startuml firstDiagram
     !include <aws/common>
     !include <aws/Storage/AmazonS3/AmazonS3>
     !include <aws/Storage/AmazonS3/bucket/bucket>
@@ -8,4 +11,8 @@
     AMAZONS3(s3_partner,"Vendor's S3")
     s3_internal <- s3_partner
 @enduml
--->
+```
+</div>
+
+![](firstDiagram.svg)
+Some more markdown.
