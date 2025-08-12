@@ -11,4 +11,4 @@ openai==1.54.0          # Only when AI features required
 redis==5.1.0            # Only when Redis caching needed
 sqlalchemy==2.0.25      # Only when ORM needed
 alembic==1.13.0         # Only when migrations needed
-cryptography==43.0.1    # Only when advanced crypto needed
+cryptography==44.0.1    # Only when advanced crypto needed
