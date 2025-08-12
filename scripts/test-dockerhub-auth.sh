@@ -37,9 +37,9 @@ if echo "$DOCKERHUB_TOKEN" | docker login docker.io -u "$DOCKERHUB_USERNAME" --p
     echo "🔍 Testing repository access..."
     
     # Check if repository exists
-    if docker pull irivers1982/diagram-generator:latest 2>/dev/null; then
+    if docker pull $DOCKERHUB_USERNAME/diagram-generator:latest 2>/dev/null; then
         echo "✅ Repository exists and is accessible"
-        docker rmi irivers1982/diagram-generator:latest 2>/dev/null || true
+        docker rmi $DOCKERHUB_USERNAME/diagram-generator:latest 2>/dev/null || true
     else
         echo "⚠️  Repository doesn't exist or is empty (this is normal for first-time setup)"
         echo "The repository will be created automatically when you first push an image"

@@ -4,10 +4,15 @@
 # This script helpsecho "🐳 Docker Hub Repository Information:"
 echo "------------------------------------"
 echo "Registry: docker.io"
-echo "Repository: irivers1982/diagram-generator"
+if [ -n "$DOCKERHUB_USERNAME" ]; then
+    echo "Repository: $DOCKERHUB_USERNAME/diagram-generator"
+    echo "Expected repository URL: https://hub.docker.com/r/$DOCKERHUB_USERNAME/diagram-generator"
+else
+    echo "Repository: <DOCKERHUB_USERNAME>/diagram-generator"
+    echo "Expected repository URL: https://hub.docker.com/r/<DOCKERHUB_USERNAME>/diagram-generator"
+fi
 echo "Image Tags: latest, main, v*"
-echo ""
-echo "Expected repository URL: https://hub.docker.com/r/irivers1982/diagram-generator" that Docker Hub publishing is correctly configured
+echo "" that Docker Hub publishing is correctly configured
 
 set -e
 

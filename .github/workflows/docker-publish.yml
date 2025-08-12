@@ -11,7 +11,6 @@ on:
 env:
   REGISTRY: docker.io
   IMAGE_NAME: diagram-generator
-  DOCKERHUB_REPOSITORY: irivers1982/diagram-generator
 
 jobs:
   build:
@@ -23,6 +22,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Generate dynamic Docker README
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "🔧 Generating Docker README with username: ${{ secrets.DOCKERHUB_USERNAME }}"
+          sed 's/DOCKERHUB_USERNAME_PLACEHOLDER/${{ secrets.DOCKERHUB_USERNAME }}/g' DOCKER_README.template.md > DOCKER_README.md
+          echo "✅ Docker README generated successfully"
 
       - name: Verify Docker Hub setup
         if: github.event_name != 'pull_request'
@@ -45,7 +51,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.DOCKERHUB_REPOSITORY }}
+          images: ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -74,7 +80,7 @@ jobs:
             -e OUTPUT_PATH=/workspace/output \
             -e DIAGRAM_TYPES=c4 \
             -e OUTPUT_FORMATS=none \
-            ${{ env.REGISTRY }}/${{ env.DOCKERHUB_REPOSITORY }}:latest
+            ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
           
           echo "Checking output..."
           ls -la test/sample-repos/java-spring-boot/output/ || echo "Output directory not found"
@@ -119,7 +125,7 @@ jobs:
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.DOCKERHUB_REPOSITORY }}:latest
+          image-ref: ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
           format: 'sarif'
           output: 'trivy-results.sarif'
 
@@ -159,7 +165,7 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ env.DOCKERHUB_REPOSITORY }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
           readme-filepath: ./DOCKER_README.md
 
       - name: Cleanup documentation update resources

@@ -2,9 +2,7 @@
 
 🏗️ **Automatically generate architecture diagrams from your codebase**
 
-[![Docker Pulls](https://img.shields.io/docker/pulls/irivers1982/diagram-generator)](https://hub.docker.com/r/irivers1982/diagram-generator)
-[![Docker Image Size](https://img.shields.io/docker/image-size/irivers1982/diagram-generator/latest)](https://hub.docker.com/r/irivers1982/diagram-generator)
-[![GitHub](https://img.shields.io/github/license/irivers6119/c4_model)](https://github.com/irivers6119/c4_model)
+> **Note**: This Docker image is published dynamically using GitHub Actions. Replace `<username>` with the actual Docker Hub username in the examples below.
 
 ## Overview
 
@@ -30,7 +28,7 @@ This Docker image contains a complete environment for automatically generating a
 ```bash
 # Analyze current directory and generate C4 diagrams
 docker run --rm -v $(pwd):/workspace \
-  irivers1982/diagram-generator:latest
+  <username>/diagram-generator:latest
 ```
 
 ### Custom Configuration
@@ -43,7 +41,7 @@ docker run --rm \
   -e DIAGRAM_TYPES="c4,uml,dependencies" \
   -e OUTPUT_FORMATS="png,svg" \
   -e INPUT_PATH="/workspace/src" \
-  irivers1982/diagram-generator:latest
+  <username>/diagram-generator:latest
 ```
 
 ### Java Spring Boot Example
@@ -54,7 +52,7 @@ docker run --rm \
   -v $(pwd):/workspace \
   -e DIAGRAM_TYPES="c4,uml" \
   -e OUTPUT_FORMATS="png,svg" \
-  irivers1982/diagram-generator:latest
+  <username>/diagram-generator:latest
 ```
 
 ### Python FastAPI Example
@@ -65,7 +63,7 @@ docker run --rm \
   -v $(pwd):/workspace \
   -e DIAGRAM_TYPES="c4,dependencies" \
   -e OUTPUT_FORMATS="png,svg" \
-  irivers1982/diagram-generator:latest
+  <username>/diagram-generator:latest
 ```
 
 ## Environment Variables
@@ -111,7 +109,7 @@ docs/
 version: '3.8'
 services:
   diagram-generator:
-    image: irivers1982/diagram-generator:latest
+    image: <username>/diagram-generator:latest
     volumes:
       - .:/workspace
       - ./docs:/workspace/docs
@@ -146,7 +144,7 @@ output:
 Then run:
 ```bash
 docker run --rm -v $(pwd):/workspace \
-  irivers1982/diagram-generator:latest
+  <username>/diagram-generator:latest
 ```
 
 ### Microservices Architecture
@@ -160,7 +158,7 @@ for service in user-service order-service payment-service; do
     -e INPUT_PATH="/workspace/services/$service" \
     -e OUTPUT_PATH="/workspace/docs/$service" \
     -e DIAGRAM_TYPES="c4,dependencies" \
-    irivers1982/diagram-generator:latest
+    <username>/diagram-generator:latest
 done
 ```
 
@@ -174,13 +172,13 @@ done
       -v ${{ github.workspace }}:/workspace \
       -e DIAGRAM_TYPES="c4,uml" \
       -e OUTPUT_FORMATS="png,svg" \
-      irivers1982/diagram-generator:latest
+      <username>/diagram-generator:latest
 ```
 
 #### GitLab CI
 ```yaml
 generate-diagrams:
-  image: irivers1982/diagram-generator:latest
+  image: <username>/diagram-generator:latest
   script:
     - diagram-generator.sh
   variables:
@@ -214,7 +212,7 @@ generate-diagrams:
 1. **Permission denied**: Ensure proper volume mounting
    ```bash
    docker run --rm -v $(pwd):/workspace:rw \
-     irivers1982/diagram-generator:latest
+     <username>/diagram-generator:latest
    ```
 
 2. **No diagrams generated**: Check if your project has supported file types
@@ -222,14 +220,14 @@ generate-diagrams:
    # Enable debug mode
    docker run --rm -v $(pwd):/workspace \
      -e DEBUG=true \
-     irivers1982/diagram-generator:latest
+     <username>/diagram-generator:latest
    ```
 
 3. **Large repositories**: Use specific paths
    ```bash
    docker run --rm -v $(pwd):/workspace \
      -e INPUT_PATH="/workspace/src/main" \
-     irivers1982/diagram-generator:latest
+     <username>/diagram-generator:latest
    ```
 
 ## Links
