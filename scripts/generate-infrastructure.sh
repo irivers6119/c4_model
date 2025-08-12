@@ -351,16 +351,21 @@ generate_aws_mermaid_architecture() {
     
     echo "📊 Generating AWS Mermaid architecture diagram..."
     
+    # Create the AWS architecture markdown file
     cat > "$OUTPUT_PATH/aws-architecture.md" << EOF
 # AWS Infrastructure Architecture
 
 Generated on: $(date -u)
+EOF
+    
+    # Add the Mermaid diagram without variable substitution issues
+    cat >> "$OUTPUT_PATH/aws-architecture.md" << 'MERMAID_EOF'
 
 ```mermaid
 architecture-beta
     group aws_cloud(logos:aws)[AWS Cloud Infrastructure]
 
-EOF
+MERMAID_EOF
 
     # Parse AWS resources and create appropriate services with logos
     echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
@@ -412,7 +417,7 @@ EOF
     done
 
     # Add some logical connections (simplified)
-    cat >> "$OUTPUT_PATH/aws-architecture.md" << EOF
+    cat >> "$OUTPUT_PATH/aws-architecture.md" << 'MERMAID_CLOSE_EOF'
 
     %% Example connections - customize based on your architecture
     %% api_gateway:R --> L:lambda
@@ -422,7 +427,7 @@ EOF
 
 ## AWS Services Detected
 
-EOF
+MERMAID_CLOSE_EOF
 
     echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
         echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/aws-architecture.md"
@@ -437,16 +442,21 @@ generate_azure_mermaid_architecture() {
     
     echo "📊 Generating Azure Mermaid architecture diagram..."
     
+    # Create the Azure architecture markdown file
     cat > "$OUTPUT_PATH/azure-architecture.md" << EOF
 # Azure Infrastructure Architecture
 
 Generated on: $(date -u)
+EOF
+    
+    # Add the Mermaid diagram without variable substitution issues
+    cat >> "$OUTPUT_PATH/azure-architecture.md" << 'MERMAID_EOF'
 
-\`\`\`mermaid
+```mermaid
 architecture-beta
     group azure_cloud(logos:azure)[Azure Cloud Infrastructure]
 
-EOF
+MERMAID_EOF
 
     # Parse Azure resources and create appropriate services with Azure logo
     echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
@@ -486,17 +496,17 @@ EOF
     done
 
     # Add some logical connections (simplified)
-    cat >> "$OUTPUT_PATH/azure-architecture.md" << EOF
+    cat >> "$OUTPUT_PATH/azure-architecture.md" << 'MERMAID_CLOSE_EOF'
 
     %% Example connections - customize based on your architecture
     %% app_service:R --> L:sql_database
     %% functions:B --> T:cosmos_db
     %% api_management:R --> L:app_service
-\`\`\`
+```
 
 ## Azure Services Detected
 
-EOF
+MERMAID_CLOSE_EOF
 
     echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
         echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/azure-architecture.md"
@@ -511,14 +521,19 @@ generate_multicloud_mermaid_architecture() {
     
     echo "📊 Generating Multi-Cloud Mermaid architecture diagram..."
     
+    # Create the multi-cloud architecture markdown file
     cat > "$OUTPUT_PATH/multicloud-architecture.md" << EOF
 # Multi-Cloud Infrastructure Architecture
 
 Generated on: $(date -u)
-
-\`\`\`mermaid
-architecture-beta
 EOF
+    
+    # Add the Mermaid diagram without variable substitution issues
+    cat >> "$OUTPUT_PATH/multicloud-architecture.md" << 'MERMAID_EOF'
+
+```mermaid
+architecture-beta
+MERMAID_EOF
 
     # Check if we have AWS resources
     if echo -e "$resources" | grep -q "aws_\|AWS::"; then
@@ -555,16 +570,20 @@ EOF
         echo "    service azure_$name(logos:azure)[$name] in azure_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
     done
 
-    cat >> "$OUTPUT_PATH/multicloud-architecture.md" << EOF
+    cat >> "$OUTPUT_PATH/multicloud-architecture.md" << 'MERMAID_CLOSE_EOF'
 
     %% Cross-cloud connections example
     %% aws_service{group}:R --> L:azure_service{group}
-\`\`\`
+```
 
 ## Infrastructure Summary
 
+MERMAID_CLOSE_EOF
+
+    cat >> "$OUTPUT_PATH/multicloud-architecture.md" << 'SUMMARY_EOF'
+
 ### AWS Services
-EOF
+SUMMARY_EOF
 
     echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
         echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/multicloud-architecture.md"
