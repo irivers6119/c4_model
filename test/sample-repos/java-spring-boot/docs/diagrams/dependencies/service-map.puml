@@ -1,0 +1,13 @@
+@startuml Service_Map
+!theme plain
+
+skinparam cloud {
+    BackgroundColor #E6F7FF
+    BorderColor #1890FF
+}
+
+title Microservices Dependency Map
+
+
+
+@enduml

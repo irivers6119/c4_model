@@ -39,6 +39,7 @@ RUN apk add --no-cache \
     openjdk17-jre-headless \
     git \
     graphviz \
+    jq \
     && rm -rf /var/cache/apk/*
 
 # Copy virtual environment and tools from builder

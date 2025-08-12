@@ -21,6 +21,20 @@ echo "Max depth: $MAX_DEPTH"
 # Create output directory
 mkdir -p "$OUTPUT_PATH"
 
+# Function to get dependency description
+get_dependency_description() {
+    case "$1" in
+        *"npm"*) echo "Node.js/NPM package dependencies" ;;
+        *"maven"*) echo "Java Maven project dependencies" ;;
+        *"python"*) echo "Python package and module dependencies" ;;
+        *"csharp"*) echo "C# NuGet and project dependencies" ;;
+        *"go"*) echo "Go module dependencies" ;;
+        *"service-map"*) echo "Microservices communication map" ;;
+        *"overview"*) echo "Combined dependency overview" ;;
+        *) echo "Project dependencies" ;;
+    esac
+}
+
 # Function to analyze NPM dependencies
 analyze_npm_dependencies() {
     local package_files=()
@@ -465,20 +479,6 @@ for puml_file in "$OUTPUT_PATH"/*.puml; do
     fi
 done
 
-# Function to get dependency description
-get_dependency_description() {
-    case "$1" in
-        *"npm"*) echo "Node.js/NPM package dependencies" ;;
-        *"maven"*) echo "Java Maven project dependencies" ;;
-        *"python"*) echo "Python package and module dependencies" ;;
-        *"csharp"*) echo "C# NuGet and project dependencies" ;;
-        *"go"*) echo "Go module dependencies" ;;
-        *"service-map"*) echo "Microservices communication map" ;;
-        *"overview"*) echo "Combined dependency overview" ;;
-        *) echo "Project dependencies" ;;
-    esac
-}
-
 echo "" >> "$OUTPUT_PATH/index.md"
 echo "## Configuration" >> "$OUTPUT_PATH/index.md"
 echo "" >> "$OUTPUT_PATH/index.md"
@@ -492,9 +492,9 @@ echo "## Dependency Statistics" >> "$OUTPUT_PATH/index.md"
 echo "" >> "$OUTPUT_PATH/index.md"
 
 if [ -n "$all_dependencies" ]; then
-    local total_deps=$(echo -e "$all_dependencies" | wc -l)
-    local internal_count=$(echo -e "$all_dependencies" | grep -c "|internal|" || echo "0")
-    local external_count=$(echo -e "$all_dependencies" | grep -c "|external|" || echo "0")
+    total_deps=$(echo -e "$all_dependencies" | wc -l)
+    internal_count=$(echo -e "$all_dependencies" | grep -c "|internal|" || echo "0")
+    external_count=$(echo -e "$all_dependencies" | grep -c "|external|" || echo "0")
     
     echo "- **Total Dependencies**: $total_deps" >> "$OUTPUT_PATH/index.md"
     echo "- **Internal Dependencies**: $internal_count" >> "$OUTPUT_PATH/index.md"

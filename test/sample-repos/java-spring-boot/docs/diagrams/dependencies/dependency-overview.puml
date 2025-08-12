@@ -1,0 +1,19 @@
+@startuml Dependency_Overview
+!theme plain
+
+title Project Dependencies Overview
+
+note top : Showing all internal and external dependencies
+
+[diagram-test-service] --> [spring-security-test] : 1 references
+[diagram-test-service] --> [spring-cloud-starter-openfeign] : 1 references
+[diagram-test-service] --> [spring-cloud-starter-netflix-eureka-client] : 1 references
+[diagram-test-service] --> [spring-cloud-dependencies] : 1 references
+[diagram-test-service] --> [spring-boot-starter-web] : 1 references
+[diagram-test-service] --> [spring-boot-starter-validation] : 1 references
+[diagram-test-service] --> [spring-boot-starter-test] : 1 references
+[diagram-test-service] --> [spring-boot-starter-security] : 1 references
+[diagram-test-service] --> [spring-boot-starter-data-jpa] : 1 references
+[diagram-test-service] --> [postgresql] : 1 references
+
+@enduml

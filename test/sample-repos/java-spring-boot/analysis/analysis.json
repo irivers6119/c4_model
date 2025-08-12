@@ -1,0 +1,30 @@
+{
+  "repository": {
+    "path": "/workspace",
+    "type": "application",
+    "languages": [
+      "java"
+    ],
+    "frameworks": [
+      "spring-boot"
+    ],
+    "hasInfrastructure": false,
+    "hasApplicationCode": true,
+    "hasDatabaseSchema": false,
+    "isMonorepo": false
+  },
+  "recommendations": {
+    "diagrams": [
+      "c4-context",
+      "uml-class",
+      "dependency-map"
+    ],
+    "priority": "medium"
+  },
+  "analysis": {
+    "timestamp": "2025-08-12T04:36:18Z",
+    "depth": "deep",
+    "files_analyzed": 6,
+    "directories_scanned": 11
+  }
+}

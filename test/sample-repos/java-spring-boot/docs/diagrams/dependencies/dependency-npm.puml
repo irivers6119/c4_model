@@ -1,0 +1,17 @@
+@startuml Dependency_Unpm
+!theme plain
+
+skinparam package {
+    BackgroundColor #E6F3FF
+    BorderColor #4A90E2
+}
+
+skinparam component {
+    BackgroundColor #FFF2E6
+    BorderColor #FF8C00
+}
+
+title Unpm Dependencies
+
+
+@enduml

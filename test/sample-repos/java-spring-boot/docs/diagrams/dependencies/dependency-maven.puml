@@ -1,0 +1,53 @@
+@startuml Dependency_Umaven
+!theme plain
+
+skinparam package {
+    BackgroundColor #E6F3FF
+    BorderColor #4A90E2
+}
+
+skinparam component {
+    BackgroundColor #FFF2E6
+    BorderColor #FF8C00
+}
+
+title Umaven Dependencies
+
+package "Internal Modules" {
+  component [diagram-test-service]
+  component [h2]
+  component [diagram-test-service]
+  component [postgresql]
+  component [diagram-test-service]
+  component [spring-boot-starter-data-jpa]
+  component [diagram-test-service]
+  component [spring-boot-starter-security]
+  component [diagram-test-service]
+  component [spring-boot-starter-test]
+  component [diagram-test-service]
+  component [spring-boot-starter-validation]
+  component [diagram-test-service]
+  component [spring-boot-starter-web]
+  component [diagram-test-service]
+  component [spring-cloud-dependencies]
+  component [diagram-test-service]
+  component [spring-cloud-starter-netflix-eureka-client]
+  component [diagram-test-service]
+  component [spring-cloud-starter-openfeign]
+  component [diagram-test-service]
+  component [spring-security-test]
+}
+
+[diagram-test-service] --> [spring-boot-starter-web] : uses
+[diagram-test-service] --> [spring-boot-starter-data-jpa] : uses
+[diagram-test-service] --> [spring-boot-starter-security] : uses
+[diagram-test-service] --> [spring-boot-starter-validation] : uses
+[diagram-test-service] --> [h2] : uses
+[diagram-test-service] --> [postgresql] : uses
+[diagram-test-service] --> [spring-cloud-starter-openfeign] : uses
+[diagram-test-service] --> [spring-cloud-starter-netflix-eureka-client] : uses
+[diagram-test-service] --> [spring-boot-starter-test] : uses
+[diagram-test-service] --> [spring-security-test] : uses
+[diagram-test-service] --> [spring-cloud-dependencies] : uses
+
+@enduml
