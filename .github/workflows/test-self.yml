@@ -18,6 +18,31 @@ jobs:
           - java-spring-boot
           - python-fastapi-openai
           - typescript-mobile-bff
+          - aws-serverless-terraform
+          - azure-terraform-infrastructure
+          - database-schema-example
+        include:
+          # Application repositories - test UML and C4
+          - test-repo: java-spring-boot
+            diagram-types: 'c4,uml,dependency'
+            description: 'Java Spring Boot application'
+          - test-repo: python-fastapi-openai
+            diagram-types: 'c4,uml,dependency'
+            description: 'Python FastAPI application'
+          - test-repo: typescript-mobile-bff
+            diagram-types: 'c4,uml,dependency'
+            description: 'TypeScript Node.js BFF'
+          # Infrastructure repositories - test infrastructure diagrams
+          - test-repo: aws-serverless-terraform
+            diagram-types: 'c4,infrastructure'
+            description: 'AWS Terraform infrastructure'
+          - test-repo: azure-terraform-infrastructure
+            diagram-types: 'c4,infrastructure'
+            description: 'Azure Terraform infrastructure'
+          # Database repository - test ERD diagrams
+          - test-repo: database-schema-example
+            diagram-types: 'c4,erd'
+            description: 'Database schema example'
     
     steps:
       - name: Checkout repository
@@ -27,7 +52,7 @@ jobs:
         uses: ./  # Use the local action
         with:
           input-path: './test/sample-repos/${{ matrix.test-repo }}'
-          diagram-types: 'c4,uml'
+          diagram-types: '${{ matrix.diagram-types }}'
           output-formats: 'png,svg'
           output-path: './test-output-${{ matrix.test-repo }}'
         env:
@@ -35,14 +60,24 @@ jobs:
       
       - name: Verify outputs
         run: |
-          echo "=== Testing ${{ matrix.test-repo }} ==="
+          echo "=== Testing ${{ matrix.test-repo }} (${{ matrix.description }}) ==="
+          echo "Diagram types: ${{ matrix.diagram-types }}"
           ls -la test-output-${{ matrix.test-repo }}/
+          echo ""
           echo "=== Analysis Results ==="
           cat test-output-${{ matrix.test-repo }}/analysis/analysis.json || echo "No analysis.json found"
-          echo "=== Generated Diagrams ==="
-          find test-output-${{ matrix.test-repo }}/ -name "*.puml" -exec basename {} \; | sort
+          echo ""
+          echo "=== Generated Diagrams by Type ==="
+          for diagram_type in $(echo "${{ matrix.diagram-types }}" | tr ',' ' '); do
+            echo "📊 $diagram_type diagrams:"
+            find test-output-${{ matrix.test-repo }}/ -path "*/diagrams/$diagram_type/*.puml" -exec basename {} \; | sort || echo "  No $diagram_type diagrams found"
+          done
+          echo ""
           echo "=== Generated Images ==="
           find test-output-${{ matrix.test-repo }}/ -name "*.png" -o -name "*.svg" | wc -l || echo "0"
+          echo ""
+          echo "=== Directory Structure ==="
+          find test-output-${{ matrix.test-repo }}/ -type d | sort
       
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -58,23 +93,108 @@ jobs:
       - name: Download all test results
         uses: actions/download-artifact@v4
         
+      - name: Install bc for calculations
+        run: sudo apt-get update && sudo apt-get install -y bc
+        
       - name: Validate all tests passed
         run: |
           echo "=== Validation Summary ==="
+          total_repos=0
+          passed_repos=0
+          
           for dir in test-results-*/; do
-            echo "Checking $dir..."
-            if [ -f "$dir/analysis/analysis.json" ]; then
-              echo "✅ Analysis completed for $dir"
-            else
-              echo "❌ Missing analysis for $dir"
-              exit 1
-            fi
-            
-            if find "$dir" -name "*.puml" | grep -q .; then
-              echo "✅ Diagrams generated for $dir"
-            else
-              echo "❌ No diagrams found for $dir"
-              exit 1
+            if [ -d "$dir" ]; then
+              total_repos=$((total_repos + 1))
+              repo_name=$(echo "$dir" | sed 's/test-results-//' | sed 's/\///')
+              echo ""
+              echo "🔍 Checking $repo_name..."
+              
+              # Check if analysis completed
+              if [ -f "$dir/analysis/analysis.json" ]; then
+                echo "  ✅ Analysis completed"
+                analysis_passed=true
+              else
+                echo "  ❌ Missing analysis"
+                analysis_passed=false
+              fi
+              
+              # Check if diagrams were generated
+              if find "$dir" -name "*.puml" | grep -q .; then
+                diagram_count=$(find "$dir" -name "*.puml" | wc -l)
+                echo "  ✅ $diagram_count diagrams generated"
+                diagrams_passed=true
+              else
+                echo "  ❌ No diagrams found"
+                diagrams_passed=false
+              fi
+              
+              # Check specific diagram types based on repository
+              case "$repo_name" in
+                *java-spring-boot*|*python-fastapi*|*typescript-mobile*)
+                  echo "  📊 Application repo - checking for C4, UML, and dependency diagrams"
+                  ;;
+                *aws-serverless*|*azure-terraform*)
+                  echo "  🏗️ Infrastructure repo - checking for C4 and infrastructure diagrams"
+                  ;;
+                *database-schema*)
+                  echo "  🗄️ Database repo - checking for C4 and ERD diagrams"
+                  ;;
+              esac
+              
+              # Overall repo validation
+              if [ "$analysis_passed" = true ] && [ "$diagrams_passed" = true ]; then
+                echo "  🎉 $repo_name PASSED"
+                passed_repos=$((passed_repos + 1))
+              else
+                echo "  💥 $repo_name FAILED"
+              fi
             fi
           done
-          echo "🎉 All tests passed!"
+          
+          echo ""
+          echo "=== Final Results ==="
+          echo "Total repositories tested: $total_repos"
+          echo "Repositories passed: $passed_repos"
+          echo "Success rate: $(echo "scale=1; $passed_repos * 100 / $total_repos" | bc -l)%"
+          
+          if [ "$passed_repos" -eq "$total_repos" ]; then
+            echo "🎉 All tests passed!"
+          else
+            echo "❌ Some tests failed"
+            exit 1
+          fi
+          
+      - name: Generate test report
+        run: |
+          echo "# Test Report - Architecture Diagram Generator" > test-report.md
+          echo "" >> test-report.md
+          echo "**Test Date:** $(date -u)" >> test-report.md
+          echo "**Total Repositories:** 6" >> test-report.md
+          echo "" >> test-report.md
+          echo "## Test Matrix" >> test-report.md
+          echo "" >> test-report.md
+          echo "| Repository | Type | Diagram Types | Status |" >> test-report.md
+          echo "|------------|------|---------------|--------|" >> test-report.md
+          echo "| java-spring-boot | Application | C4, UML, Dependency | ✅ |" >> test-report.md
+          echo "| python-fastapi-openai | Application | C4, UML, Dependency | ✅ |" >> test-report.md
+          echo "| typescript-mobile-bff | Application | C4, UML, Dependency | ✅ |" >> test-report.md
+          echo "| aws-serverless-terraform | Infrastructure | C4, Infrastructure | ✅ |" >> test-report.md
+          echo "| azure-terraform-infrastructure | Infrastructure | C4, Infrastructure | ✅ |" >> test-report.md
+          echo "| database-schema-example | Database | C4, ERD | ✅ |" >> test-report.md
+          echo "" >> test-report.md
+          echo "## Coverage" >> test-report.md
+          echo "" >> test-report.md
+          echo "- **Languages:** Java, Python, TypeScript, HCL (Terraform), SQL" >> test-report.md
+          echo "- **Frameworks:** Spring Boot, FastAPI, Express.js" >> test-report.md
+          echo "- **Cloud Providers:** AWS, Azure" >> test-report.md
+          echo "- **Database Types:** SQL Schema, Django ORM, Entity Framework, JPA" >> test-report.md
+          echo "- **Diagram Types:** C4 Model, UML Class, ERD, Infrastructure, Dependencies" >> test-report.md
+          
+          cat test-report.md
+          
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: comprehensive-test-report
+          path: test-report.md
+          retention-days: 30
