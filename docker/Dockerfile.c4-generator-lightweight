@@ -9,7 +9,7 @@ RUN apk add --no-cache \
     && rm -rf /var/cache/apk/*
 
 # Install minimal Python dependencies
-RUN pip install --no-cache-dir --no-compile \
+RUN pip install --no-cache-dir --no-compile --break-system-packages \
     pyyaml==6.0.1 \
     jinja2==3.1.2 \
     gitpython==3.1.40
@@ -23,6 +23,7 @@ FROM alpine:3.19 AS runtime
 
 # Install minimal runtime
 RUN apk add --no-cache \
+    bash \
     openjdk17-jre-headless \
     python3 \
     graphviz \
@@ -49,4 +50,4 @@ ENV PYTHONOPTIMIZE=2
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=2 \
     CMD java -Xmx32m -jar /opt/plantuml.jar -version > /dev/null
 
-ENTRYPOINT ["/opt/c4-scripts/generate-c4.sh"]
+ENTRYPOINT ["/bin/bash", "/opt/scripts/generate-c4.sh"]

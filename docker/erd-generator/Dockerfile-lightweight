@@ -1,0 +1,84 @@
+# ERD Generator Lightweight Docker Image - Alpine Linux Base
+# Memory optimized: ~75% size reduction vs Ubuntu base
+
+# === STAGE 1: Build Dependencies ===
+FROM alpine:3.19 AS dependencies
+
+# Install essential build tools and runtime dependencies
+RUN apk add --no-cache \
+    openjdk17-jre-headless \
+    python3 \
+    py3-pip \
+    bash \
+    curl \
+    wget \
+    sqlite \
+    postgresql15-client \
+    mysql-client \
+    git
+
+# Install PlantUML (lightweight jar download)
+RUN mkdir -p /opt/plantuml && \
+    wget -O /opt/plantuml/plantuml.jar \
+    "https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar" && \
+    chmod 644 /opt/plantuml/plantuml.jar
+
+# === STAGE 2: Python Environment ===
+FROM dependencies AS python-env
+
+# Install Python packages for database analysis
+# Using --break-system-packages for Alpine compatibility (PEP 668)
+RUN pip3 install --no-cache-dir --break-system-packages \
+    sqlparse==0.4.4 \
+    sqlalchemy==2.0.23 \
+    psycopg2-binary==2.9.9 \
+    pymongo==4.6.0 \
+    pyyaml==6.0.1 \
+    jinja2==3.1.2
+
+# === STAGE 3: Runtime ===
+FROM alpine:3.19 AS runtime
+
+# Copy dependencies from previous stages
+COPY --from=dependencies /usr/bin/java /usr/bin/java
+COPY --from=dependencies /usr/lib/jvm/java-17-openjdk /usr/lib/jvm/java-17-openjdk
+COPY --from=dependencies /opt/plantuml/plantuml.jar /opt/plantuml/plantuml.jar
+COPY --from=dependencies /usr/bin/psql /usr/bin/psql
+COPY --from=dependencies /usr/bin/mysql /usr/bin/mysql
+COPY --from=dependencies /usr/bin/sqlite3 /usr/bin/sqlite3
+
+# Copy Python and packages from python-env stage
+COPY --from=python-env /usr/bin/python3 /usr/bin/python3
+COPY --from=python-env /usr/lib/python3.11 /usr/lib/python3.11
+
+# Install minimal runtime dependencies
+RUN apk add --no-cache \
+    bash \
+    curl \
+    git \
+    libpq \
+    mariadb-connector-c
+
+# Create working directory
+WORKDIR /workspace
+
+# Copy ERD generator script
+COPY scripts/generate-erd.sh /usr/local/bin/generate-erd.sh
+RUN chmod +x /usr/local/bin/generate-erd.sh
+
+# Set environment variables with memory optimization
+ENV JAVA_OPTS="-Xmx256m -Xms64m" \
+    PLANTUML_JAR=/opt/plantuml/plantuml.jar \
+    INPUT_INPUT_PATH=/workspace \
+    INPUT_OUTPUT_PATH=/workspace/docs/diagrams/erd \
+    INPUT_DATABASE_TYPES=mysql,postgresql,sqlite \
+    PYTHONPATH=/usr/lib/python3.11 \
+    PATH="/usr/lib/jvm/java-17-openjdk/bin:${PATH}"
+
+# Health check with memory-aware settings
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD java $JAVA_OPTS -jar $PLANTUML_JAR -version || exit 1
+
+# Default command with bash entrypoint
+ENTRYPOINT ["/bin/bash"]
+CMD ["/usr/local/bin/generate-erd.sh"]

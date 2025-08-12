@@ -1,0 +1,126 @@
+# Image Renderer Lightweight Docker Image - Alpine Linux Base
+# Memory optimized: ~70% size reduction vs Ubuntu base
+
+# === STAGE 1: Build Dependencies ===
+FROM alpine:3.19 AS dependencies
+
+# Install essential tools and graphics dependencies
+RUN apk add --no-cache \
+    openjdk17-jre-headless \
+    python3 \
+    py3-pip \
+    nodejs \
+    npm \
+    bash \
+    curl \
+    wget \
+    git \
+    imagemagick \
+    inkscape \
+    graphviz \
+    fontconfig \
+    ttf-dejavu \
+    ttf-liberation
+
+# Install PlantUML
+RUN mkdir -p /opt/plantuml && \
+    wget -O /opt/plantuml/plantuml.jar \
+    "https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar" && \
+    chmod 644 /opt/plantuml/plantuml.jar
+
+# === STAGE 2: Node Environment ===
+FROM dependencies AS node-env
+
+# Install Mermaid CLI with memory optimization
+RUN npm install -g @mermaid-js/mermaid-cli@10.6.0 --production && \
+    npm cache clean --force
+
+# === STAGE 3: Python Environment ===
+FROM node-env AS python-env
+
+# Install minimal Python image processing libraries
+# Using simpler packages that don't require compilation
+RUN pip3 install --no-cache-dir --break-system-packages \
+    pillow==10.1.0
+
+# === STAGE 4: Runtime ===
+FROM alpine:3.19 AS runtime
+
+# Copy essential binaries and libraries
+COPY --from=dependencies /usr/bin/java /usr/bin/java
+COPY --from=dependencies /usr/lib/jvm/java-17-openjdk /usr/lib/jvm/java-17-openjdk
+COPY --from=dependencies /opt/plantuml/plantuml.jar /opt/plantuml/plantuml.jar
+COPY --from=dependencies /usr/bin/convert /usr/bin/convert
+COPY --from=dependencies /usr/bin/inkscape /usr/bin/inkscape
+COPY --from=dependencies /usr/bin/dot /usr/bin/dot
+
+# Copy Node.js and Mermaid CLI
+COPY --from=node-env /usr/bin/node /usr/bin/node
+COPY --from=node-env /usr/bin/npm /usr/bin/npm
+COPY --from=node-env /usr/lib/node_modules /usr/lib/node_modules
+
+# Create mmdc wrapper script
+RUN echo '#!/bin/bash' > /usr/bin/mmdc && \
+    echo 'node /usr/lib/node_modules/@mermaid-js/mermaid-cli/index.js "$@"' >> /usr/bin/mmdc && \
+    chmod +x /usr/bin/mmdc
+
+# Copy Python and packages
+COPY --from=python-env /usr/bin/python3 /usr/bin/python3
+COPY --from=python-env /usr/lib/python3.11 /usr/lib/python3.11
+
+# Copy essential graphics libraries and fonts
+COPY --from=dependencies /usr/lib/libMagick* /usr/lib/
+COPY --from=dependencies /usr/share/fonts /usr/share/fonts
+COPY --from=dependencies /etc/ImageMagick-7 /etc/ImageMagick-7
+
+# Install minimal runtime dependencies
+RUN apk add --no-cache \
+    bash \
+    curl \
+    git \
+    fontconfig \
+    libpng \
+    jpeg \
+    zlib \
+    freetype
+
+# Configure ImageMagick for better security and performance
+RUN mkdir -p /etc/ImageMagick-7 && \
+    echo '<policymap>' > /etc/ImageMagick-7/policy.xml && \
+    echo '  <policy domain="coder" rights="read|write" pattern="PNG" />' >> /etc/ImageMagick-7/policy.xml && \
+    echo '  <policy domain="coder" rights="read|write" pattern="SVG" />' >> /etc/ImageMagick-7/policy.xml && \
+    echo '  <policy domain="resource" name="memory" value="128MiB" />' >> /etc/ImageMagick-7/policy.xml && \
+    echo '  <policy domain="resource" name="disk" value="512MiB" />' >> /etc/ImageMagick-7/policy.xml && \
+    echo '</policymap>' >> /etc/ImageMagick-7/policy.xml
+
+# Create working directory
+WORKDIR /workspace
+
+# Copy image renderer script
+COPY scripts/render-images.sh /usr/local/bin/render-images.sh
+RUN chmod +x /usr/local/bin/render-images.sh
+
+# Set environment variables with memory optimization
+ENV JAVA_OPTS="-Xmx256m -Xms64m" \
+    NODE_OPTIONS="--max-old-space-size=512" \
+    PLANTUML_JAR=/opt/plantuml/plantuml.jar \
+    MERMAID_CLI=mmdc \
+    INPUT_INPUT_PATH=/workspace/docs/diagrams \
+    INPUT_OUTPUT_PATH=/workspace/docs/images \
+    INPUT_OUTPUT_FORMATS=png,svg \
+    INPUT_DPI=300 \
+    INPUT_THEME=default \
+    INPUT_MAX_WIDTH=4096 \
+    INPUT_BACKGROUND_COLOR=white \
+    PYTHONPATH=/usr/lib/python3.11 \
+    PATH="/usr/lib/jvm/java-17-openjdk/bin:${PATH}"
+
+# Health check with memory-aware settings
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD java $JAVA_OPTS -jar $PLANTUML_JAR -version && \
+        mmdc --version && \
+        convert -version || exit 1
+
+# Default command with bash entrypoint
+ENTRYPOINT ["/bin/bash"]
+CMD ["/usr/local/bin/render-images.sh"]

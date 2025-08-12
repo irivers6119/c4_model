@@ -47,7 +47,7 @@ jobs:
           TARGET="${{ github.event.inputs.target_images || 'all' }}"
           
           if [ "$TARGET" = "all" ]; then
-            MATRIX='[{"name":"analyzer","dockerfile":"docker/Dockerfile.analyzer-lightweight","context":".","memory_limit":"256m","test_command":"analyze-repository.sh"},{"name":"c4-generator","dockerfile":"docker/Dockerfile.c4-generator-lightweight","context":".","memory_limit":"128m","test_command":"generate-c4.sh"},{"name":"dependency-mapper","dockerfile":"docker/dependency-mapper/Dockerfile-lightweight","context":"docker/dependency-mapper","memory_limit":"256m","test_command":"generate-dependencies.sh"}]'
+            MATRIX='[{"name":"analyzer","dockerfile":"docker/Dockerfile.analyzer-lightweight","context":".","memory_limit":"256m","test_command":"analyze-repository.sh"},{"name":"c4-generator","dockerfile":"docker/Dockerfile.c4-generator-lightweight","context":".","memory_limit":"128m","test_command":"generate-c4.sh"},{"name":"dependency-mapper","dockerfile":"docker/dependency-mapper/Dockerfile","context":".","memory_limit":"256m","test_command":"generate-dependencies.sh"}]'
           else
             # Parse comma-separated list and build custom matrix
             IFS=',' read -ra IMAGES <<< "$TARGET"
@@ -62,7 +62,7 @@ jobs:
                   ENTRY='{"name":"c4-generator","dockerfile":"docker/Dockerfile.c4-generator-lightweight","context":".","memory_limit":"128m","test_command":"generate-c4.sh"}'
                   ;;
                 "dependency-mapper")
-                  ENTRY='{"name":"dependency-mapper","dockerfile":"docker/dependency-mapper/Dockerfile-lightweight","context":"docker/dependency-mapper","memory_limit":"256m","test_command":"generate-dependencies.sh"}'
+                  ENTRY='{"name":"dependency-mapper","dockerfile":"docker/dependency-mapper/Dockerfile","context":".","memory_limit":"256m","test_command":"generate-dependencies.sh"}'
                   ;;
                 *)
                   echo "⚠️ Unknown image: $IMAGE"
