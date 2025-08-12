@@ -1,0 +1,16 @@
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Container diagram for Java Spring Boot
+
+Person(user, "User", "A user of the system")
+
+System_Boundary(system, "Java Spring Boot") {
+    Container(web_api, "Web API", "Java Spring", "REST API endpoints")
+    Container(database_layer, "Database Layer", "JPA/Hibernate", "Data persistence")
+    Container(business_logic, "Business Logic", "Spring Services", "Core business rules")
+}
+
+Rel(user, web_api, "Uses", "HTTPS")
+Rel(web_api, business_logic, "Uses")
+Rel(business_logic, database_layer, "Uses")
+@enduml

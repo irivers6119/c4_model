@@ -1,0 +1,33 @@
+# Simplified Diagram Generation Configuration
+
+# What diagrams to generate (set to false to disable)
+diagrams:
+  c4: true           # C4 Context and Container diagrams
+  uml: true          # UML class diagrams (for source code)
+  erd: true          # Entity relationship diagrams (for databases)
+  dependency: true   # Package dependency maps
+  infrastructure: true # Infrastructure diagrams (for IaC)
+
+# Output settings
+output:
+  formats: [png, svg]           # Image formats
+  directory: "./docs/diagrams"  # Output directory
+  theme: "enterprise"           # Diagram theme
+
+# Analysis settings
+analysis:
+  include_external_dependencies: true
+  include_private_members: false
+  max_file_size_mb: 10
+  excluded_directories:
+    - node_modules
+    - .git
+    - build
+    - dist
+    - target
+
+# Integration settings (for GitHub Actions)
+github:
+  auto_commit: true
+  create_pr_comments: true
+  update_readme: true

@@ -1,0 +1,61 @@
+name: Generate Architecture Diagrams
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'src/**'
+      - 'app/**'
+      - 'lib/**'
+      - '*.tf'
+      - '*.sql'
+      - 'package.json'
+      - 'pom.xml'
+      - '*.csproj'
+      - 'requirements.txt'
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      diagram_types:
+        description: 'Diagram types to generate'
+        required: false
+        default: 'c4,uml,erd,dependency'
+        type: choice
+        options:
+          - 'all'
+          - 'c4,uml'
+          - 'c4,uml,erd,dependency'
+          - 'infrastructure'
+
+jobs:
+  generate-diagrams:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate Architecture Diagrams
+        uses: irivers6119/c4_model@main
+        with:
+          input-path: '.'
+          output-path: './docs/diagrams'
+          diagram-types: ${{ github.event.inputs.diagram_types || 'c4,uml,erd,dependency' }}
+          output-formats: 'png,svg'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload diagram artifacts
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v3
+        with:
+          name: architecture-diagrams
+          path: |
+            docs/diagrams/
+            docs/images/
+          retention-days: 30

@@ -1,0 +1,336 @@
+name: Generate Architecture Diagrams
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      diagram_types:
+        description: 'Comma-separated list of diagram types to generate'
+        required: false
+        default: 'c4,uml,erd,dependency'
+        type: choice
+        options:
+          - 'all'
+          - 'c4'
+          - 'uml'
+          - 'erd'
+          - 'dependency'
+          - 'infrastructure'
+          - 'c4,uml'
+          - 'c4,uml,erd'
+      output_format:
+        description: 'Output image format'
+        required: false
+        default: 'png,svg'
+        type: choice
+        options:
+          - 'png'
+          - 'svg'
+          - 'png,svg'
+          - 'pdf'
+
+env:
+  DIAGRAM_OUTPUT_PATH: './docs/diagrams'
+  ANALYSIS_REPORT_PATH: './docs/analysis'
+
+jobs:
+  analyze-repository:
+    runs-on: ubuntu-latest
+    outputs:
+      repo-type: ${{ steps.analyze.outputs.repo-type }}
+      has-infrastructure: ${{ steps.analyze.outputs.has-infrastructure }}
+      has-application-code: ${{ steps.analyze.outputs.has-application-code }}
+      has-database-schema: ${{ steps.analyze.outputs.has-database-schema }}
+      languages: ${{ steps.analyze.outputs.languages }}
+      frameworks: ${{ steps.analyze.outputs.frameworks }}
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for better analysis
+      
+      - name: Analyze repository structure
+        id: analyze
+        uses: docker://enterprise-diagrams/repo-analyzer:latest
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          analysis-depth: 'deep'
+          include-dependencies: 'true'
+        env:
+          INPUT_PATH: ${{ github.workspace }}
+          OUTPUT_PATH: ${{ env.ANALYSIS_REPORT_PATH }}
+
+  generate-c4-diagrams:
+    needs: analyze-repository
+    if: contains(github.event.inputs.diagram_types, 'c4') || contains(github.event.inputs.diagram_types, 'all') || github.event.inputs.diagram_types == ''
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Generate C4 Context Diagrams
+        uses: docker://enterprise-diagrams/c4-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          output-path: ${{ env.DIAGRAM_OUTPUT_PATH }}/c4
+          repo-type: ${{ needs.analyze-repository.outputs.repo-type }}
+          languages: ${{ needs.analyze-repository.outputs.languages }}
+          include-external-dependencies: 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Upload C4 diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-diagrams
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}/c4
+
+  generate-uml-diagrams:
+    needs: analyze-repository
+    if: |
+      needs.analyze-repository.outputs.has-application-code == 'true' && 
+      (contains(github.event.inputs.diagram_types, 'uml') || contains(github.event.inputs.diagram_types, 'all') || github.event.inputs.diagram_types == '')
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Generate UML Class Diagrams
+        uses: docker://enterprise-diagrams/uml-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          output-path: ${{ env.DIAGRAM_OUTPUT_PATH }}/uml
+          languages: ${{ needs.analyze-repository.outputs.languages }}
+          include-private-members: 'false'
+          max-depth: '3'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Upload UML diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-diagrams
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}/uml
+
+  generate-erd-diagrams:
+    needs: analyze-repository
+    if: |
+      needs.analyze-repository.outputs.has-database-schema == 'true' && 
+      (contains(github.event.inputs.diagram_types, 'erd') || contains(github.event.inputs.diagram_types, 'all') || github.event.inputs.diagram_types == '')
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Generate ERD Diagrams
+        uses: docker://enterprise-diagrams/erd-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          output-path: ${{ env.DIAGRAM_OUTPUT_PATH }}/erd
+          include-indexes: 'true'
+          include-constraints: 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Upload ERD diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: erd-diagrams
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}/erd
+
+  generate-dependency-diagrams:
+    needs: analyze-repository
+    if: contains(github.event.inputs.diagram_types, 'dependency') || contains(github.event.inputs.diagram_types, 'all') || github.event.inputs.diagram_types == ''
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Generate Dependency Diagrams
+        uses: docker://enterprise-diagrams/dependency-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          output-path: ${{ env.DIAGRAM_OUTPUT_PATH }}/dependencies
+          include-external: 'true'
+          group-by: 'module'
+          max-depth: '5'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Upload dependency diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-diagrams
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}/dependencies
+
+  generate-infrastructure-diagrams:
+    needs: analyze-repository
+    if: |
+      needs.analyze-repository.outputs.has-infrastructure == 'true' && 
+      (contains(github.event.inputs.diagram_types, 'infrastructure') || contains(github.event.inputs.diagram_types, 'all'))
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Generate Infrastructure Diagrams
+        uses: docker://enterprise-diagrams/infrastructure-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          output-path: ${{ env.DIAGRAM_OUTPUT_PATH }}/infrastructure
+          cloud-providers: 'aws,azure,gcp'
+          include-networking: 'true'
+          include-security-groups: 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Upload infrastructure diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: infrastructure-diagrams
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}/infrastructure
+
+  render-diagrams:
+    needs: [analyze-repository, generate-c4-diagrams, generate-uml-diagrams, generate-erd-diagrams, generate-dependency-diagrams, generate-infrastructure-diagrams]
+    if: always() && (needs.generate-c4-diagrams.result == 'success' || needs.generate-uml-diagrams.result == 'success' || needs.generate-erd-diagrams.result == 'success' || needs.generate-dependency-diagrams.result == 'success' || needs.generate-infrastructure-diagrams.result == 'success')
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Download all diagram artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+      
+      - name: Render diagrams to images
+        uses: docker://enterprise-diagrams/renderer:latest
+        with:
+          input-path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+          output-format: ${{ github.event.inputs.output_format || 'png,svg' }}
+          theme: 'enterprise'
+          dpi: '300'
+        env:
+          PLANTUML_LIMIT_SIZE: '16384'
+      
+      - name: Generate diagram index
+        uses: docker://enterprise-diagrams/indexer:latest
+        with:
+          diagrams-path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+          output-file: '${{ env.DIAGRAM_OUTPUT_PATH }}/index.md'
+          include-metadata: 'true'
+
+  update-documentation:
+    needs: [analyze-repository, render-diagrams]
+    if: always() && needs.render-diagrams.result == 'success'
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      
+      - name: Download rendered diagrams
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+      
+      - name: Update README with diagrams
+        uses: docker://enterprise-diagrams/readme-updater:latest
+        with:
+          readme-path: './README.md'
+          diagrams-path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+          create-section: 'true'
+          section-title: '## Architecture Diagrams'
+          auto-link: 'true'
+      
+      - name: Create architecture documentation
+        uses: docker://enterprise-diagrams/doc-generator:latest
+        with:
+          input-path: ${{ github.workspace }}
+          diagrams-path: ${{ env.DIAGRAM_OUTPUT_PATH }}
+          analysis-path: ${{ env.ANALYSIS_REPORT_PATH }}
+          output-file: './docs/ARCHITECTURE.md'
+          include-metrics: 'true'
+      
+      - name: Commit and push changes
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "Architecture Diagram Bot"
+          git add docs/ README.md
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "🏗️ Update architecture diagrams [skip ci]
+            
+            - Generated diagrams for: ${{ needs.analyze-repository.outputs.languages }}
+            - Repository type: ${{ needs.analyze-repository.outputs.repo-type }}
+            - Frameworks detected: ${{ needs.analyze-repository.outputs.frameworks }}
+            - Generated at: $(date -u)"
+            git push
+          fi
+
+  create-pr-comment:
+    needs: [analyze-repository, update-documentation]
+    if: github.event_name == 'pull_request' && needs.update-documentation.result == 'success'
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Comment on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repoType = '${{ needs.analyze-repository.outputs.repo-type }}';
+            const languages = '${{ needs.analyze-repository.outputs.languages }}';
+            const frameworks = '${{ needs.analyze-repository.outputs.frameworks }}';
+            
+            const comment = `## 🏗️ Architecture Diagrams Updated
+            
+            This pull request has triggered architecture diagram generation:
+            
+            📊 **Repository Analysis:**
+            - Type: ${repoType}
+            - Languages: ${languages}
+            - Frameworks: ${frameworks}
+            
+            📋 **Generated Diagrams:**
+            - C4 Context Diagrams
+            - UML Class Diagrams  
+            - Dependency Maps
+            ${repoType.includes('infrastructure') ? '- Infrastructure Diagrams' : ''}
+            
+            📁 **View Diagrams:** [Architecture Documentation](./docs/ARCHITECTURE.md)
+            
+            *Diagrams are automatically updated on merge to main branch.*`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  notify-teams:
+    needs: [update-documentation]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Notify on failure
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Send notification to Teams/Slack about diagram generation failure
+            console.log('Diagram generation failed - implement notification logic');

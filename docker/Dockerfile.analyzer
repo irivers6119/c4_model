@@ -1,0 +1,55 @@
+# Repository Analyzer Docker Image
+FROM node:18-slim AS base
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-venv \
+    openjdk-17-jre-headless \
+    git \
+    curl \
+    jq \
+    graphviz \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create virtual environment for Python tools
+RUN python3 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install Python analysis tools
+RUN pip install --no-cache-dir \
+    astroid \
+    pylint \
+    mypy \
+    pycparser \
+    sqlparse \
+    pyyaml \
+    gitpython
+
+# Install Node.js analysis tools
+RUN npm install -g \
+    typescript \
+    ts-morph \
+    @typescript-eslint/parser \
+    dependency-cruiser \
+    madge
+
+# Install PlantUML
+RUN curl -L https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar \
+    -o /opt/plantuml.jar
+
+# Install cloud CLIs
+RUN pip install --no-cache-dir awscli azure-cli
+
+# Copy analysis scripts
+COPY scripts/ /opt/scripts/
+COPY templates/ /opt/templates/
+
+# Set working directory
+WORKDIR /workspace
+
+# Make scripts executable
+RUN chmod +x /opt/scripts/*.sh
+
+ENTRYPOINT ["/opt/scripts/analyze-repository.sh"]

@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  diagram-generator:
+    build: .
+    volumes:
+      - .:/workspace
+      - ./docs:/workspace/docs
+    environment:
+      - INPUT_PATH=/workspace
+      - OUTPUT_PATH=/workspace/docs/diagrams
+      - DIAGRAM_TYPES=c4,uml,erd,dependency,infrastructure
+      - OUTPUT_FORMATS=png,svg
+    working_dir: /workspace
+    command: /usr/local/bin/diagram-generator.sh
+
+  # Development service with shell access
+  dev:
+    build: .
+    volumes:
+      - .:/workspace
+      - ./docs:/workspace/docs
+    environment:
+      - INPUT_PATH=/workspace
+      - OUTPUT_PATH=/workspace/docs/diagrams
+    working_dir: /workspace
+    command: /bin/bash
+    stdin_open: true
+    tty: true
+
+networks:
+  default:
+    name: diagram-generator

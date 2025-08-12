@@ -1,0 +1,152 @@
+name: 'Generate Architecture Diagrams'
+description: 'Automatically generates architecture diagrams from your codebase'
+author: 'Enterprise Diagram Automation Team'
+
+branding:
+  icon: 'layers'
+  color: 'blue'
+
+inputs:
+  input-path:
+    description: 'Path to analyze (default: repository root)'
+    required: false
+    default: '.'
+  
+  output-path:
+    description: 'Output directory for diagrams'
+    required: false
+    default: './docs/diagrams'
+  
+  diagram-types:
+    description: 'Comma-separated diagram types (c4,uml,erd,dependency,infrastructure)'
+    required: false
+    default: 'c4,uml,erd,dependency'
+  
+  output-formats:
+    description: 'Output image formats (png,svg,pdf)'
+    required: false
+    default: 'png,svg'
+  
+  github-token:
+    description: 'GitHub token for creating PR comments'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  diagrams-generated:
+    description: 'Number of diagrams generated'
+    value: ${{ steps.generate.outputs.count }}
+  
+  output-directory:
+    description: 'Directory containing generated diagrams'
+    value: ${{ steps.generate.outputs.directory }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup diagram generator
+      shell: bash
+      run: |
+        echo "Setting up diagram generator..."
+        
+        # Install system dependencies
+        sudo apt-get update
+        sudo apt-get install -y openjdk-17-jre-headless python3 python3-pip nodejs npm git curl jq graphviz imagemagick
+        
+        # Install PlantUML
+        sudo mkdir -p /opt/plantuml
+        sudo curl -L https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar -o /opt/plantuml/plantuml.jar
+        
+        # Install Mermaid CLI
+        sudo npm install -g @mermaid-js/mermaid-cli
+        
+        echo "✅ Dependencies installed"
+
+    - name: Generate diagrams
+      id: generate
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.input-path }}
+        OUTPUT_PATH: ${{ inputs.output-path }}
+        DIAGRAM_TYPES: ${{ inputs.diagram-types }}
+        OUTPUT_FORMATS: ${{ inputs.output-formats }}
+        PLANTUML_JAR: /opt/plantuml/plantuml.jar
+      run: |
+        echo "🏗️ Generating architecture diagrams..."
+        
+        # Download and run the diagram generator
+        curl -s https://raw.githubusercontent.com/irivers6119/c4_model/main/scripts/diagram-generator.sh -o diagram-generator.sh
+        chmod +x diagram-generator.sh
+        
+        # Run diagram generation
+        ./diagram-generator.sh
+        
+        # Count generated diagrams
+        diagram_count=$(find "$OUTPUT_PATH" -name "*.puml" | wc -l)
+        image_count=$(find "$OUTPUT_PATH/../images" -name "*.png" -o -name "*.svg" | wc -l 2>/dev/null || echo "0")
+        
+        echo "count=$diagram_count" >> $GITHUB_OUTPUT
+        echo "directory=$OUTPUT_PATH" >> $GITHUB_OUTPUT
+        echo "images=$image_count" >> $GITHUB_OUTPUT
+        
+        echo "✅ Generated $diagram_count diagrams and $image_count images"
+
+    - name: Create PR comment (if in PR)
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v6
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const fs = require('fs');
+          const path = require('path');
+          
+          const outputPath = '${{ inputs.output-path }}';
+          const diagramCount = '${{ steps.generate.outputs.count }}';
+          const imageCount = '${{ steps.generate.outputs.images }}';
+          
+          // Create comment body
+          let commentBody = `## 🏗️ Architecture Diagrams Generated\n\n`;
+          commentBody += `- **Diagrams Created**: ${diagramCount}\n`;
+          commentBody += `- **Images Rendered**: ${imageCount}\n`;
+          commentBody += `- **Output Directory**: \`${outputPath}\`\n\n`;
+          
+          // List generated diagrams
+          try {
+            const readmePath = path.join('${{ inputs.output-path }}', '..', 'README.md');
+            if (fs.existsSync(readmePath)) {
+              const readmeContent = fs.readFileSync(readmePath, 'utf8');
+              commentBody += `### Generated Documentation\n\n`;
+              commentBody += `\`\`\`markdown\n${readmeContent.substring(0, 1000)}...\n\`\`\`\n\n`;
+            }
+          } catch (error) {
+            console.log('Could not read README.md');
+          }
+          
+          commentBody += `### 📊 View Diagrams\n\n`;
+          commentBody += `Check the \`${outputPath}\` directory for generated diagrams.\n\n`;
+          commentBody += `_Diagrams are automatically updated on every push to main._`;
+          
+          // Post comment
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: commentBody
+          });
+
+    - name: Commit and push (if on main)
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      shell: bash
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        
+        git add ${{ inputs.output-path }} || true
+        git add docs/ || true
+        
+        if git diff --staged --quiet; then
+          echo "No changes to commit"
+        else
+          git commit -m "🏗️ Update architecture diagrams [skip ci]"
+          git push
+        fi

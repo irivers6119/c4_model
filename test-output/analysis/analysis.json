@@ -1,0 +1,30 @@
+{
+  "repository": {
+    "path": "./test/sample-repos/java-spring-boot",
+    "type": "application",
+    "languages": [
+      "java"
+    ],
+    "frameworks": [
+      "spring-boot"
+    ],
+    "hasInfrastructure": false,
+    "hasApplicationCode": true,
+    "hasDatabaseSchema": false,
+    "isMonorepo": false
+  },
+  "recommendations": {
+    "diagrams": [
+      "c4-context",
+      "uml-class",
+      "dependency-map"
+    ],
+    "priority": "medium"
+  },
+  "analysis": {
+    "timestamp": "2025-08-12T01:37:28Z",
+    "depth": "deep",
+    "files_analyzed": 5,
+    "directories_scanned": 10
+  }
+}
