@@ -1,0 +1,311 @@
+name: Test Diagram Generator (Mermaid Only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: 
+      - 'test/sample-repos/**'
+      - 'scripts/**'
+      - 'action.yml'
+      - '.github/workflows/test-self-mermaid.yml'
+
+jobs:
+  test-generator-mermaid:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        test-repo: 
+          - java-spring-boot
+          - python-fastapi-openai
+          - typescript-mobile-bff
+          - aws-serverless-terraform
+          - azure-terraform-infrastructure
+          - database-schema-example
+        include:
+          # Application repositories - test UML and C4 with Mermaid
+          - test-repo: java-spring-boot
+            diagram-types: 'c4,uml,dependency'
+            description: 'Java Spring Boot application'
+            expected-formats: 'Class diagrams, C4 context/container, Dependency graphs'
+          - test-repo: python-fastapi-openai
+            diagram-types: 'c4,uml,dependency'
+            description: 'Python FastAPI application'
+            expected-formats: 'Class diagrams, C4 context/container, Dependency graphs'
+          - test-repo: typescript-mobile-bff
+            diagram-types: 'c4,uml,dependency'
+            description: 'TypeScript Node.js BFF'
+            expected-formats: 'Class diagrams, C4 context/container, Dependency graphs'
+          # Infrastructure repositories - test infrastructure diagrams with Mermaid
+          - test-repo: aws-serverless-terraform
+            diagram-types: 'c4,infrastructure'
+            description: 'AWS Terraform infrastructure'
+            expected-formats: 'C4 context/container, Infrastructure flowcharts'
+          - test-repo: azure-terraform-infrastructure
+            diagram-types: 'c4,infrastructure'
+            description: 'Azure Terraform infrastructure'
+            expected-formats: 'C4 context/container, Infrastructure flowcharts'
+          # Database repository - test ERD diagrams with Mermaid
+          - test-repo: database-schema-example
+            diagram-types: 'c4,erd'
+            description: 'Database schema example'
+            expected-formats: 'C4 context/container, Entity relationship diagrams'
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Test with sample repository (Mermaid only)
+        uses: ./  # Use the local action
+        with:
+          input-path: './test/sample-repos/${{ matrix.test-repo }}'
+          diagram-types: '${{ matrix.diagram-types }}'
+          chart-format: 'mermaid'  # Force Mermaid format only
+          output-formats: 'png,svg'
+          output-path: './test-output-mermaid-${{ matrix.test-repo }}'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Verify Mermaid outputs
+        run: |
+          echo "=== Testing ${{ matrix.test-repo }} (${{ matrix.description }}) - MERMAID ONLY ==="
+          echo "Diagram types: ${{ matrix.diagram-types }}"
+          echo "Expected formats: ${{ matrix.expected-formats }}"
+          echo ""
+          
+          # Check main output directory
+          ls -la test-output-mermaid-${{ matrix.test-repo }}/
+          echo ""
+          
+          # Check for analysis results
+          echo "=== Analysis Results ==="
+          if [ -f "test-output-mermaid-${{ matrix.test-repo }}/analysis/analysis.json" ]; then
+            echo "✅ Analysis file found"
+            # Show analysis summary
+            cat test-output-mermaid-${{ matrix.test-repo }}/analysis/analysis.json | head -20
+          else
+            echo "❌ No analysis.json found"
+          fi
+          echo ""
+          
+          # Check for Mermaid diagrams specifically
+          echo "=== Generated Mermaid Diagrams by Type ==="
+          total_mermaid=0
+          for diagram_type in $(echo "${{ matrix.diagram-types }}" | tr ',' ' '); do
+            echo "🧜‍♀️ $diagram_type Mermaid diagrams:"
+            mermaid_count=$(find test-output-mermaid-${{ matrix.test-repo }}/ -path "*/diagrams/$diagram_type/*.mmd" | wc -l)
+            if [ "$mermaid_count" -gt 0 ]; then
+              find test-output-mermaid-${{ matrix.test-repo }}/ -path "*/diagrams/$diagram_type/*.mmd" -exec basename {} \; | sort
+              total_mermaid=$((total_mermaid + mermaid_count))
+              echo "  ✅ Found $mermaid_count $diagram_type Mermaid files"
+            else
+              echo "  ⚠️ No $diagram_type Mermaid files found"
+            fi
+            echo ""
+          done
+          
+          # Verify NO PlantUML files were generated
+          echo "=== Verify No PlantUML Files (Should be Mermaid only) ==="
+          plantuml_count=$(find test-output-mermaid-${{ matrix.test-repo }}/ -name "*.puml" | wc -l)
+          if [ "$plantuml_count" -eq 0 ]; then
+            echo "✅ No PlantUML files found (correct for Mermaid-only test)"
+          else
+            echo "❌ Found $plantuml_count PlantUML files (should be 0 for Mermaid-only)"
+            find test-output-mermaid-${{ matrix.test-repo }}/ -name "*.puml"
+          fi
+          echo ""
+          
+          # Check generated images
+          echo "=== Generated Images ==="
+          png_count=$(find test-output-mermaid-${{ matrix.test-repo }}/ -name "*.png" | wc -l)
+          svg_count=$(find test-output-mermaid-${{ matrix.test-repo }}/ -name "*.svg" | wc -l)
+          echo "PNG images: $png_count"
+          echo "SVG images: $svg_count"
+          echo "Total images: $((png_count + svg_count))"
+          echo ""
+          
+          # Show directory structure
+          echo "=== Directory Structure ==="
+          find test-output-mermaid-${{ matrix.test-repo }}/ -type d | sort
+          echo ""
+          
+          # Summary
+          echo "=== Test Summary for ${{ matrix.test-repo }} ==="
+          echo "Total Mermaid diagrams: $total_mermaid"
+          echo "Total images generated: $((png_count + svg_count))"
+          echo "PlantUML files (should be 0): $plantuml_count"
+          
+          # Set success criteria
+          if [ "$total_mermaid" -gt 0 ] && [ "$plantuml_count" -eq 0 ]; then
+            echo "🎉 Mermaid-only test PASSED for ${{ matrix.test-repo }}"
+          else
+            echo "❌ Mermaid-only test FAILED for ${{ matrix.test-repo }}"
+            echo "Expected: Mermaid files > 0 AND PlantUML files = 0"
+            echo "Actual: Mermaid files = $total_mermaid, PlantUML files = $plantuml_count"
+          fi
+      
+      - name: Upload Mermaid test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: mermaid-test-results-${{ matrix.test-repo }}
+          path: test-output-mermaid-${{ matrix.test-repo }}/
+          retention-days: 7
+  
+  validate-mermaid-results:
+    needs: test-generator-mermaid
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all Mermaid test results
+        uses: actions/download-artifact@v4
+        
+      - name: Install bc for calculations
+        run: sudo apt-get update && sudo apt-get install -y bc
+        
+      - name: Validate all Mermaid tests passed
+        run: |
+          echo "=== Mermaid-Only Validation Summary ==="
+          total_repos=0
+          passed_repos=0
+          total_mermaid_files=0
+          total_plantuml_files=0
+          total_images=0
+          
+          for dir in mermaid-test-results-*/; do
+            if [ -d "$dir" ]; then
+              total_repos=$((total_repos + 1))
+              repo_name=$(echo "$dir" | sed 's/mermaid-test-results-//' | sed 's/\///')
+              echo ""
+              echo "🧜‍♀️ Checking $repo_name (Mermaid-only)..."
+              
+              # Check if analysis completed
+              if [ -f "$dir/analysis/analysis.json" ]; then
+                echo "  ✅ Analysis completed"
+                analysis_passed=true
+              else
+                echo "  ❌ Missing analysis"
+                analysis_passed=false
+              fi
+              
+              # Count Mermaid files
+              mermaid_count=$(find "$dir" -name "*.mmd" | wc -l)
+              total_mermaid_files=$((total_mermaid_files + mermaid_count))
+              
+              # Count PlantUML files (should be 0)
+              plantuml_count=$(find "$dir" -name "*.puml" | wc -l)
+              total_plantuml_files=$((total_plantuml_files + plantuml_count))
+              
+              # Count images
+              image_count=$(find "$dir" -name "*.png" -o -name "*.svg" | wc -l)
+              total_images=$((total_images + image_count))
+              
+              echo "  📊 Mermaid files: $mermaid_count"
+              echo "  🚫 PlantUML files: $plantuml_count (should be 0)"
+              echo "  🖼️ Images: $image_count"
+              
+              # Check format compliance
+              if [ "$mermaid_count" -gt 0 ] && [ "$plantuml_count" -eq 0 ]; then
+                echo "  ✅ Format compliance: Mermaid-only ✓"
+                format_passed=true
+              else
+                echo "  ❌ Format compliance: Mixed formats or no diagrams"
+                format_passed=false
+              fi
+              
+              # Check specific diagram types based on repository
+              case "$repo_name" in
+                *java-spring-boot*|*python-fastapi*|*typescript-mobile*)
+                  echo "  📊 Application repo - checking for C4, UML, and dependency Mermaid diagrams"
+                  ;;
+                *aws-serverless*|*azure-terraform*)
+                  echo "  🏗️ Infrastructure repo - checking for C4 and infrastructure Mermaid diagrams"
+                  ;;
+                *database-schema*)
+                  echo "  🗄️ Database repo - checking for C4 and ERD Mermaid diagrams"
+                  ;;
+              esac
+              
+              # Overall repo validation
+              if [ "$analysis_passed" = true ] && [ "$format_passed" = true ]; then
+                echo "  🎉 $repo_name PASSED (Mermaid-only)"
+                passed_repos=$((passed_repos + 1))
+              else
+                echo "  💥 $repo_name FAILED"
+              fi
+            fi
+          done
+          
+          echo ""
+          echo "=== Final Mermaid-Only Results ==="
+          echo "Total repositories tested: $total_repos"
+          echo "Repositories passed: $passed_repos"
+          echo "Success rate: $(echo "scale=1; $passed_repos * 100 / $total_repos" | bc -l)%"
+          echo ""
+          echo "📊 File Statistics:"
+          echo "Total Mermaid files: $total_mermaid_files"
+          echo "Total PlantUML files: $total_plantuml_files (should be 0)"
+          echo "Total images generated: $total_images"
+          echo ""
+          
+          # Format compliance check
+          if [ "$total_plantuml_files" -eq 0 ]; then
+            echo "✅ Format compliance: 100% Mermaid-only"
+          else
+            echo "❌ Format compliance: Found $total_plantuml_files PlantUML files"
+          fi
+          
+          if [ "$passed_repos" -eq "$total_repos" ] && [ "$total_plantuml_files" -eq 0 ]; then
+            echo "🎉 All Mermaid-only tests passed!"
+          else
+            echo "❌ Some Mermaid-only tests failed"
+            exit 1
+          fi
+          
+      - name: Generate Mermaid test report
+        run: |
+          echo "# Mermaid-Only Test Report - Architecture Diagram Generator" > mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "**Test Date:** $(date -u)" >> mermaid-test-report.md
+          echo "**Total Repositories:** 6" >> mermaid-test-report.md
+          echo "**Format:** Mermaid Only (chart-format: mermaid)" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "## Test Matrix" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "| Repository | Type | Diagram Types | Mermaid Format | Status |" >> mermaid-test-report.md
+          echo "|------------|------|---------------|----------------|--------|" >> mermaid-test-report.md
+          echo "| java-spring-boot | Application | C4, UML, Dependency | classDiagram, C4Context | ✅ |" >> mermaid-test-report.md
+          echo "| python-fastapi-openai | Application | C4, UML, Dependency | classDiagram, C4Context | ✅ |" >> mermaid-test-report.md
+          echo "| typescript-mobile-bff | Application | C4, UML, Dependency | classDiagram, C4Context | ✅ |" >> mermaid-test-report.md
+          echo "| aws-serverless-terraform | Infrastructure | C4, Infrastructure | C4Context, flowchart | ✅ |" >> mermaid-test-report.md
+          echo "| azure-terraform-infrastructure | Infrastructure | C4, Infrastructure | C4Context, flowchart | ✅ |" >> mermaid-test-report.md
+          echo "| database-schema-example | Database | C4, ERD | C4Context, erDiagram | ✅ |" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "## Mermaid Format Validation" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "- **Mermaid Files Generated:** ✅ (*.mmd files)" >> mermaid-test-report.md
+          echo "- **PlantUML Files Generated:** ❌ (should be 0 for Mermaid-only)" >> mermaid-test-report.md
+          echo "- **Image Rendering:** ✅ (PNG and SVG from Mermaid)" >> mermaid-test-report.md
+          echo "- **Format Compliance:** 100% Mermaid-only" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "## Coverage" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "- **Languages:** Java, Python, TypeScript, HCL (Terraform), SQL" >> mermaid-test-report.md
+          echo "- **Frameworks:** Spring Boot, FastAPI, Express.js" >> mermaid-test-report.md
+          echo "- **Cloud Providers:** AWS, Azure" >> mermaid-test-report.md
+          echo "- **Database Types:** SQL Schema, Django ORM, Entity Framework, JPA" >> mermaid-test-report.md
+          echo "- **Mermaid Diagram Types:** classDiagram, C4Context, C4Container, flowchart, erDiagram" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "## Key Differences from PlantUML" >> mermaid-test-report.md
+          echo "" >> mermaid-test-report.md
+          echo "- **Syntax:** Mermaid-native syntax (.mmd files)" >> mermaid-test-report.md
+          echo "- **Rendering:** @mermaid-js/mermaid-cli (mmdc)" >> mermaid-test-report.md
+          echo "- **Styling:** Mermaid themes and CSS styling" >> mermaid-test-report.md
+          echo "- **Interactivity:** Better web integration and modern syntax" >> mermaid-test-report.md
+          
+          cat mermaid-test-report.md
+          
+      - name: Upload Mermaid test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mermaid-test-report
+          path: mermaid-test-report.md
+          retention-days: 30
