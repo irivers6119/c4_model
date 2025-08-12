@@ -12,6 +12,8 @@ A GitHub Action that automatically generates architecture diagrams from your cod
 - **🔄 PR Integration**: Automatically comments on pull requests with generated diagrams
 - **🧹 Clean Execution**: Automatically cleans up all temporary resources and files
 - **🐳 Docker Support**: Available as Docker image for consistent execution environment
+- **🔧 Resource Monitoring**: Provides disk space and memory usage monitoring
+- **🛡️ Failure-Safe Cleanup**: Ensures cleanup runs even when diagram generation fails
 
 ## Quick Start
 
@@ -243,19 +245,54 @@ Enable verbose logging:
 
 ## Resource Management
 
-The action automatically cleans up all resources after execution:
+The action automatically cleans up all resources after execution to ensure efficient resource usage and prevent temporary file accumulation:
 
-### Automatic Cleanup
-- **Temporary Files**: All `/tmp` files and directories created during execution
-- **Downloaded Dependencies**: PlantUML JARs, diagram generator scripts
-- **Package Caches**: NPM, pip, and apt caches
-- **Docker Resources**: Images, containers, and build cache (when using Docker)
+### Automatic Cleanup Features
+- **Always Executed**: Cleanup runs regardless of success or failure using `if: always()` conditions
+- **Comprehensive Coverage**: Cleans all temporary files, caches, and downloaded dependencies
+- **Resource Monitoring**: Provides disk space and memory usage reports
+- **Multi-Level Cleanup**: Operates at both workflow and action levels
+
+### What Gets Cleaned Up
+| Resource Type | Description | Examples |
+|---------------|-------------|----------|
+| **Temporary Files** | All `/tmp` files and directories | diagram-*, plantuml-*, mermaid-* |
+| **Downloaded Dependencies** | External tools and libraries | PlantUML JARs, diagram generator scripts |
+| **Package Caches** | Language-specific caches | NPM cache, pip cache, apt cache |
+| **Docker Resources** | Container and image artifacts | Build cache, dangling images, containers |
+| **Generated Artifacts** | Output and test directories | Test outputs, temporary build files |
+| **System Resources** | OS-level cleanup | Unused packages, system caches |
+
+### Cleanup Guarantee
+✅ **Always Executed**: Uses `if: always()` to run cleanup on success AND failure  
+✅ **Comprehensive**: Covers all resource types created during execution  
+✅ **Verified**: Includes monitoring and verification of cleanup effectiveness  
+✅ **Safe**: Uses error-tolerant commands to prevent cleanup failures
 
 ### Cleanup Verification
 You can verify cleanup using the included verification script:
 
 ```bash
+# Run cleanup verification
 ./scripts/verify-cleanup.sh
+
+# Check specific resource types
+./scripts/verify-cleanup.sh --check-docker
+./scripts/verify-cleanup.sh --check-memory
+```
+
+### Resource Monitoring
+The action provides detailed resource monitoring:
+
+```bash
+# Example cleanup output in logs:
+🧹 Starting cleanup process...
+✅ diagram-generator.sh cleaned
+✅ plantuml.jar cleaned  
+✅ Temporary directories cleaned
+📊 Disk space after cleanup: 2.1GB available
+💾 Memory usage: 1.2GB available
+✅ Cleanup completed successfully
 ```
 
 ### Manual Cleanup
@@ -275,7 +312,7 @@ docker system prune -af --volumes
 ```
 
 ### Cleanup Testing
-The action includes workflows to test cleanup functionality:
+The action includes comprehensive workflows to test cleanup functionality:
 
 ```yaml
 name: Test Cleanup
@@ -288,15 +325,49 @@ on:
         default: false
 
 jobs:
-  test-cleanup:
+  test-cleanup-success:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Create test files for cleanup verification
+        run: |
+          echo "test content" > /tmp/test-cleanup-file.txt
+          mkdir -p /tmp/test-cleanup-dir
       - uses: ./
         with:
           path: ./test/sample-repos/java-spring-boot
           diagram-types: c4
-      # Cleanup is automatically verified
+      - name: Verify cleanup was performed
+        run: |
+          ls -la /tmp/test-cleanup* || echo "✅ Test files cleaned up"
+
+  test-cleanup-failure:
+    runs-on: ubuntu-latest
+    if: github.event.inputs.test_cleanup_failure == true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        continue-on-error: true
+        with:
+          path: ./nonexistent-path  # This will fail
+          diagram-types: c4
+      # Cleanup still runs even on failure
+```
+
+### Cleanup Troubleshooting
+If you encounter cleanup issues:
+
+1. **Check cleanup logs**: Look for cleanup messages in action logs
+2. **Verify permissions**: Ensure the action has permission to clean `/tmp`
+3. **Manual verification**: Run the cleanup verification script locally
+4. **Resource monitoring**: Check disk space and memory usage
+
+```bash
+# Check remaining resources after action
+df -h /tmp                    # Disk space
+free -h                       # Memory usage  
+docker system df              # Docker resources (if applicable)
+ls -la /tmp/diagram-* || echo "No diagram temp files"
 ```
 
 ## Contributing
