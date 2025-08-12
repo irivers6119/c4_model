@@ -80,16 +80,15 @@ runs:
       run: |
         echo "🏗️ Generating architecture diagrams..."
         
-        # Download and run the diagram generator
-        curl -s https://raw.githubusercontent.com/irivers6119/c4_model/main/scripts/diagram-generator.sh -o diagram-generator.sh
-        chmod +x diagram-generator.sh
+        # Make scripts executable
+        chmod +x ${{ github.action_path }}/scripts/*.sh
         
-        # Run diagram generation
-        ./diagram-generator.sh
+        # Run diagram generation using local script
+        bash ${{ github.action_path }}/scripts/diagram-generator.sh
         
         # Count generated diagrams
         diagram_count=$(find "$OUTPUT_PATH" -name "*.puml" | wc -l)
-        image_count=$(find "$OUTPUT_PATH/../images" -name "*.png" -o -name "*.svg" | wc -l 2>/dev/null || echo "0")
+        image_count=$(find "$OUTPUT_PATH/images" -name "*.png" -o -name "*.svg" 2>/dev/null | wc -l || echo "0")
         
         echo "count=$diagram_count" >> $GITHUB_OUTPUT
         echo "directory=$OUTPUT_PATH" >> $GITHUB_OUTPUT
