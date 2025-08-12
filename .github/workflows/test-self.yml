@@ -1,0 +1,80 @@
+name: Test Diagram Generator (Self-Test)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: 
+      - 'test/sample-repos/**'
+      - 'scripts/**'
+      - 'action.yml'
+
+jobs:
+  test-generator:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        test-repo: 
+          - java-spring-boot
+          - python-fastapi-openai
+          - typescript-mobile-bff
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Test with sample repository
+        uses: ./  # Use the local action
+        with:
+          input-path: './test/sample-repos/${{ matrix.test-repo }}'
+          diagram-types: 'c4,uml'
+          output-formats: 'png,svg'
+          output-path: './test-output-${{ matrix.test-repo }}'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Verify outputs
+        run: |
+          echo "=== Testing ${{ matrix.test-repo }} ==="
+          ls -la test-output-${{ matrix.test-repo }}/
+          echo "=== Analysis Results ==="
+          cat test-output-${{ matrix.test-repo }}/analysis/analysis.json || echo "No analysis.json found"
+          echo "=== Generated Diagrams ==="
+          find test-output-${{ matrix.test-repo }}/ -name "*.puml" -exec basename {} \; | sort
+          echo "=== Generated Images ==="
+          find test-output-${{ matrix.test-repo }}/ -name "*.png" -o -name "*.svg" | wc -l || echo "0"
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.test-repo }}
+          path: test-output-${{ matrix.test-repo }}/
+          retention-days: 7
+  
+  validate-results:
+    needs: test-generator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all test results
+        uses: actions/download-artifact@v4
+        
+      - name: Validate all tests passed
+        run: |
+          echo "=== Validation Summary ==="
+          for dir in test-results-*/; do
+            echo "Checking $dir..."
+            if [ -f "$dir/analysis/analysis.json" ]; then
+              echo "✅ Analysis completed for $dir"
+            else
+              echo "❌ Missing analysis for $dir"
+              exit 1
+            fi
+            
+            if find "$dir" -name "*.puml" | grep -q .; then
+              echo "✅ Diagrams generated for $dir"
+            else
+              echo "❌ No diagrams found for $dir"
+              exit 1
+            fi
+          done
+          echo "🎉 All tests passed!"
