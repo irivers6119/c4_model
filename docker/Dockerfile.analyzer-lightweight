@@ -1,15 +1,13 @@
 # Lightweight Repository Analyzer - Optimized for Memory Efficiency
 FROM alpine:3.19 AS builder
 
-# Install build dependencies
-RUN apk add --no-cache \
-    nodejs npm \
-    python3 py3-pip py3-venv \
-    openjdk17-jre-headless \
-    git curl \
-    && rm -rf /var/cache/apk/*
-
-# Create minimal Python environment
+    # Install build dependencies
+    RUN apk add --no-cache \
+        nodejs npm \
+        python3 py3-pip \
+        openjdk17-jre-headless \
+        git curl \
+        && rm -rf /var/cache/apk/*# Create minimal Python environment
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
