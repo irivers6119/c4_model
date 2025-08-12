@@ -205,12 +205,12 @@ analyze_jpa_entities() {
                 if grep -q "@Table" "$file"; then
                     local table_annotation=$(grep "@Table" "$file" | head -1)
                     if echo "$table_annotation" | grep -q "name"; then
-                        table_name=$(echo "$table_annotation" | sed -E 's/.*name\s*=\s*["\']([^"\']+).*/\1/')
+                        table_name=$(echo "$table_annotation" | sed -E 's/.*name[[:space:]]*=[[:space:]]*["\047]([^"\047]+).*/\1/')
                     fi
                 fi
                 
                 # Extract fields with JPA annotations
-                local fields=$(grep -B1 -A1 "private\s\+\w\+\s\+\w\+" "$file" | grep -E "(private|@)" | paste - -)
+                local fields=$(grep -B1 -A1 "private\s\+\w\+\s\+\w\+" "$file" | grep -E "(private|@)")
                 
                 local sql_fields=""
                 local primary_keys=""
@@ -396,13 +396,14 @@ fi
 echo "@enduml" >> "$OUTPUT_PATH/database-overview.puml"
 
 # Create index file
-cat > "$OUTPUT_PATH/index.md" << EOF
+cat > "$OUTPUT_PATH/index.md" << 'EOF'
 # Entity Relationship Diagrams
 
 Generated on: $(date -u)
 
 ## Available Schemas
 
+EOF
 
 for puml_file in "$OUTPUT_PATH"/*.puml; do
     if [ -f "$puml_file" ]; then
