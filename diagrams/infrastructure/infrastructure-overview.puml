@@ -1,0 +1,28 @@
+@startuml Infrastructure_Overview
+!theme plain
+
+title Infrastructure Overview
+
+note top : Complete infrastructure stack across all platforms
+
+package "🔍 Analyzing Terraform files... (1 resources)" {
+  component "🔍 Analyzing Terraform files... Resources" as 🔍 Analyzing Terraform files..._resources
+}
+
+package "🔍 Analyzing Kubernetes manifests... (1 resources)" {
+  component "🔍 Analyzing Kubernetes manifests... Resources" as 🔍 Analyzing Kubernetes manifests..._resources
+}
+
+package "🔍 Analyzing Docker configurations... (1 resources)" {
+  component "🔍 Analyzing Docker configurations... Resources" as 🔍 Analyzing Docker configurations..._resources
+}
+
+package "🔍 Analyzing CloudFormation templates... (1 resources)" {
+  component "🔍 Analyzing CloudFormation templates... Resources" as 🔍 Analyzing CloudFormation templates..._resources
+}
+
+package "🔍 Analyzing ARM/Bicep templates... (1 resources)" {
+  component "🔍 Analyzing ARM/Bicep templates... Resources" as 🔍 Analyzing ARM/Bicep templates..._resources
+}
+
+@enduml

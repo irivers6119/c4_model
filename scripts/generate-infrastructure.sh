@@ -249,6 +249,8 @@ generate_aws_diagram() {
 !include <awslib/Database/all>
 !include <awslib/NetworkingContentDelivery/all>
 !include <awslib/SecurityIdentityCompliance/all>
+!include <awslib/ApplicationIntegration/all>
+!include <awslib/Analytics/all>
 
 title AWS Infrastructure Architecture
 
@@ -307,6 +309,16 @@ generate_azure_diagram() {
 !include <azure/Databases/all>
 !include <azure/Networking/all>
 !include <azure/Security/all>
+!include <azure/Web/all>
+!include <azure/Analytics/all>
+
+' Include GCP support
+!include <gcp/GCPCommon>
+!include <gcp/Compute/all>
+!include <gcp/Storage/all>
+!include <gcp/Database/all>
+!include <gcp/Networking/all>
+!include <gcp/Security/all>
 
 title Azure Infrastructure Architecture
 
@@ -343,6 +355,73 @@ EOF
     
     echo "" >> "$OUTPUT_PATH/azure-infrastructure.puml"
     echo "@enduml" >> "$OUTPUT_PATH/azure-infrastructure.puml"
+}
+
+# Function to generate GCP infrastructure diagram
+generate_gcp_diagram() {
+    local resources="$1"
+    
+    echo "📊 Generating GCP infrastructure diagram..."
+    
+    # Create PlantUML diagram for GCP
+    cat > "$OUTPUT_PATH/gcp-infrastructure.puml" << 'PLANTUML_EOF'
+@startuml gcp-infrastructure
+!include <gcp/GCPCommon>
+!include <gcp/Compute/all>
+!include <gcp/Storage/all>
+!include <gcp/Database/all>
+!include <gcp/Networking/all>
+!include <gcp/Security/all>
+!include <gcp/Analytics/all>
+!include <gcp/AI/all>
+
+title GCP Infrastructure Architecture
+
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+
+' GCP Resources
+PLANTUML_EOF
+
+    echo -e "$resources" | grep "google_\|gcp_\|GCP::\|google-cloud" | while IFS='|' read -r platform type name description; do
+        if [ -n "$name" ]; then
+            case "$type" in
+                *"Cloud Function"*|*"function"*)
+                    echo "CloudFunction($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Cloud SQL"*|*"database"*)
+                    echo "CloudSQL($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Cloud Storage"*|*"bucket"*)
+                    echo "CloudStorage($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Compute Engine"*|*"instance"*)
+                    echo "ComputeEngine($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Kubernetes"*|*"cluster"*)
+                    echo "GKE($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Pub/Sub"*|*"pubsub"*)
+                    echo "PubSub($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"BigQuery"*|*"bigquery"*)
+                    echo "BigQuery($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"Cloud Run"*|*"cloudrun"*)
+                    echo "CloudRun($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *"App Engine"*|*"appengine"*)
+                    echo "AppEngine($name, \"$name\", \"$description\")" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+                *)
+                    echo "component \"$name\" as $name" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+                    ;;
+            esac
+        fi
+    done
+    
+    echo "" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
+    echo "@enduml" >> "$OUTPUT_PATH/gcp-infrastructure.puml"
 }
 
 # Function to generate Mermaid architecture diagram for AWS
@@ -458,36 +537,42 @@ architecture-beta
 
 MERMAID_EOF
 
-    # Parse Azure resources and create appropriate services with Azure logo
+    # Parse Azure resources and create appropriate services with specific Azure service logos
     echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
-        # All Azure services use the main Azure logo since iconify doesn't have individual Azure service icons
+        # Azure services with specific service logos where available
         case "$type" in
             *"Web"*|*"App"*|*"sites"*)
                 echo "    service $name(logos:azure)[$name - App Service] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Function"*|*"functions"*)
-                echo "    service $name(logos:azure)[$name - Azure Functions] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-functions)[$name - Azure Functions] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Sql"*|*"Database"*|*"servers"*)
-                echo "    service $name(logos:azure)[$name - SQL Database] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-sql-database)[$name - SQL Database] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Storage"*|*"storageAccounts"*)
-                echo "    service $name(logos:azure)[$name - Storage Account] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-storage)[$name - Storage Account] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Cosmos"*|*"DocumentDB"*)
-                echo "    service $name(logos:azure)[$name - Cosmos DB] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-cosmos-db)[$name - Cosmos DB] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"KeyVault"*|*"vaults"*)
-                echo "    service $name(logos:azure)[$name - Key Vault] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-key-vault)[$name - Key Vault] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Network"*|*"virtualNetworks"*)
-                echo "    service $name(logos:azure)[$name - Virtual Network] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-virtual-network)[$name - Virtual Network] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Container"*|*"containerGroups"*)
-                echo "    service $name(logos:azure)[$name - Container Instance] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-container-instances)[$name - Container Instance] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *"Compute"*|*"virtualMachines"*)
-                echo "    service $name(logos:azure)[$name - Virtual Machine] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                echo "    service $name(logos:azure-virtual-machines)[$name - Virtual Machine] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"ServiceBus"*|*"servicebus"*)
+                echo "    service $name(logos:azure-service-bus)[$name - Service Bus] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Monitor"*|*"insights"*)
+                echo "    service $name(logos:azure-monitor)[$name - Monitor/Insights] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
                 ;;
             *)
                 echo "    service $name(logos:azure)[$name - Azure Service] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
@@ -513,6 +598,87 @@ MERMAID_CLOSE_EOF
     done
     
     echo "" >> "$OUTPUT_PATH/azure-architecture.md"
+}
+
+# Function to generate Mermaid architecture diagram for GCP
+generate_gcp_mermaid_architecture() {
+    local resources="$1"
+    
+    echo "📊 Generating GCP Mermaid architecture diagram..."
+    
+    # Create the GCP architecture markdown file
+    cat > "$OUTPUT_PATH/gcp-architecture.md" << EOF
+# GCP Infrastructure Architecture
+
+Generated on: $(date -u)
+EOF
+
+    # Add the Mermaid diagram without variable substitution issues
+    cat >> "$OUTPUT_PATH/gcp-architecture.md" << 'MERMAID_EOF'
+
+```mermaid
+architecture-beta
+    group gcp_cloud(logos:google-cloud-platform)[Google Cloud Platform]
+MERMAID_EOF
+
+    # Parse GCP resources and create appropriate services with specific GCP service logos
+    echo -e "$resources" | grep "google_\|gcp_\|GCP::\|google-cloud" | while IFS='|' read -r platform type name description; do
+        # GCP services with specific service logos where available
+        case "$type" in
+            *"Cloud Function"*|*"function"*)
+                echo "    service $name(logos:google-cloud-functions)[$name - Cloud Functions] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Cloud SQL"*|*"database"*)
+                echo "    service $name(logos:google-cloud-sql)[$name - Cloud SQL] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Cloud Storage"*|*"bucket"*)
+                echo "    service $name(logos:google-cloud-storage)[$name - Cloud Storage] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Compute Engine"*|*"instance"*)
+                echo "    service $name(logos:google-compute-engine)[$name - Compute Engine] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Kubernetes"*|*"cluster"*)
+                echo "    service $name(logos:google-kubernetes-engine)[$name - GKE Cluster] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Pub/Sub"*|*"pubsub"*)
+                echo "    service $name(logos:google-cloud-pub-sub)[$name - Pub/Sub] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"BigQuery"*|*"bigquery"*)
+                echo "    service $name(logos:google-bigquery)[$name - BigQuery] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Firebase"*|*"firebase"*)
+                echo "    service $name(logos:firebase)[$name - Firebase] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"Cloud Run"*|*"cloudrun"*)
+                echo "    service $name(logos:google-cloud-run)[$name - Cloud Run] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *"App Engine"*|*"appengine"*)
+                echo "    service $name(logos:google-app-engine)[$name - App Engine] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+            *)
+                echo "    service $name(logos:google-cloud-platform)[$name - GCP Service] in gcp_cloud" >> "$OUTPUT_PATH/gcp-architecture.md"
+                ;;
+        esac
+    done
+
+    # Add some logical connections (simplified)
+    cat >> "$OUTPUT_PATH/gcp-architecture.md" << 'MERMAID_CLOSE_EOF'
+
+    %% Example connections - customize based on your architecture
+    %% cloud_function:R --> L:cloud_sql
+    %% app_engine:B --> T:cloud_storage
+    %% compute_engine:R --> L:cloud_storage
+```
+
+## GCP Services Detected
+
+MERMAID_CLOSE_EOF
+
+    echo -e "$resources" | grep "google_\|gcp_\|GCP::\|google-cloud" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/gcp-architecture.md"
+    done
+    
+    echo "" >> "$OUTPUT_PATH/gcp-architecture.md"
 }
 
 # Function to generate multi-cloud Mermaid architecture
@@ -545,6 +711,11 @@ MERMAID_EOF
         echo "    group azure_region(logos:azure)[Azure Region]" >> "$OUTPUT_PATH/multicloud-architecture.md"
     fi
 
+    # Check if we have GCP resources
+    if echo -e "$resources" | grep -q "google_\|gcp_\|GCP::\|google-cloud"; then
+        echo "    group gcp_region(logos:google-cloud-platform)[GCP Region]" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    fi
+
     echo "" >> "$OUTPUT_PATH/multicloud-architecture.md"
 
     # Add AWS services
@@ -570,6 +741,33 @@ MERMAID_EOF
         echo "    service azure_$name(logos:azure)[$name] in azure_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
     done
 
+    # Add GCP services
+    echo -e "$resources" | grep "google_\|gcp_\|GCP::\|google-cloud" | head -5 | while IFS='|' read -r platform type name description; do
+        case "$type" in
+            *"Cloud Function"*|*"function"*)
+                echo "    service gcp_$name(logos:google-cloud-functions)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"Cloud SQL"*|*"database"*)
+                echo "    service gcp_$name(logos:google-cloud-sql)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"Cloud Storage"*|*"bucket"*)
+                echo "    service gcp_$name(logos:google-cloud-storage)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"Compute Engine"*|*"instance"*)
+                echo "    service gcp_$name(logos:google-compute-engine)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"Kubernetes"*|*"cluster"*)
+                echo "    service gcp_$name(logos:google-kubernetes-engine)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"Pub/Sub"*|*"pubsub"*)
+                echo "    service gcp_$name(logos:google-cloud-pub-sub)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *)
+                echo "    service gcp_$name(logos:google-cloud-platform)[$name] in gcp_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+        esac
+    done
+
     cat >> "$OUTPUT_PATH/multicloud-architecture.md" << 'MERMAID_CLOSE_EOF'
 
     %% Cross-cloud connections example
@@ -593,6 +791,13 @@ SUMMARY_EOF
     echo "### Azure Services" >> "$OUTPUT_PATH/multicloud-architecture.md"
 
     echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    done
+    
+    echo "" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    echo "### GCP Services" >> "$OUTPUT_PATH/multicloud-architecture.md"
+
+    echo -e "$resources" | grep "google_\|gcp_\|GCP::\|google-cloud" | while IFS='|' read -r platform type name description; do
         echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/multicloud-architecture.md"
     done
     
@@ -755,7 +960,17 @@ if [ -n "$all_resources" ]; then
         fi
     fi
     
-    # Multi-cloud architecture if both AWS and Azure are present
+    # GCP diagram
+    if echo "$CLOUD_PROVIDERS" | grep -q "gcp" && echo -e "$all_resources" | grep -q "google_\|gcp_\|GCP::\|google-cloud"; then
+        if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_gcp_diagram "$all_resources"
+        fi
+        if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_gcp_mermaid_architecture "$all_resources"
+        fi
+    fi
+    
+    # Multi-cloud architecture if multiple cloud providers are present
     if echo "$CLOUD_PROVIDERS" | grep -q "aws" && echo "$CLOUD_PROVIDERS" | grep -q "azure"; then
         if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
             generate_multicloud_mermaid_architecture "$all_resources"
