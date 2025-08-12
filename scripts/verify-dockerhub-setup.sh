@@ -1,7 +1,13 @@
 #!/bin/bash
 
 # Docker Hub Setup Verification Script
-# This script helps verify that Docker Hub publishing is correctly configured
+# This script helpsecho "🐳 Docker Hub Repository Information:"
+echo "------------------------------------"
+echo "Registry: docker.io"
+echo "Repository: irivers1982/diagram-generator"
+echo "Image Tags: latest, main, v*"
+echo ""
+echo "Expected repository URL: https://hub.docker.com/r/irivers1982/diagram-generator" that Docker Hub publishing is correctly configured
 
 set -e
 

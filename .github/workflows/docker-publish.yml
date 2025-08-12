@@ -11,7 +11,7 @@ on:
 env:
   REGISTRY: docker.io
   IMAGE_NAME: diagram-generator
-  DOCKERHUB_REPOSITORY: irivers6119/diagram-generator
+  DOCKERHUB_REPOSITORY: irivers1982/diagram-generator
 
 jobs:
   build:

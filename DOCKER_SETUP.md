@@ -20,7 +20,7 @@ Before the Docker image can be published to Docker Hub, you need to set up secre
 3. **Add the following secrets**:
 
    - **Secret Name**: `DOCKERHUB_USERNAME`
-     - **Value**: Your Docker Hub username (e.g., `irivers6119`)
+     - **Value**: Your Docker Hub username (e.g., `irivers1982`)
    
    - **Secret Name**: `DOCKERHUB_TOKEN`
      - **Value**: The access token you created in Step 1
@@ -45,10 +45,10 @@ Once the secrets are set up, the Docker image will be automatically published wh
 
 After the workflow completes:
 
-1. **Check Docker Hub**: https://hub.docker.com/r/irivers6119/diagram-generator
+1. **Check Docker Hub**: https://hub.docker.com/r/irivers1982/diagram-generator
 2. **Verify the image is available**:
    ```bash
-   docker pull irivers6119/diagram-generator:latest
+   docker pull irivers1982/diagram-generator:latest
    ```
 
 ## Image Tags
@@ -65,14 +65,14 @@ Once published, users can use the image:
 
 ```bash
 # Basic usage
-docker run --rm -v $(pwd):/workspace irivers6119/diagram-generator:latest
+docker run --rm -v $(pwd):/workspace irivers1982/diagram-generator:latest
 
 # With custom configuration
 docker run --rm \
   -v $(pwd):/workspace \
   -e DIAGRAM_TYPES="c4,uml" \
   -e OUTPUT_FORMATS="png,svg" \
-  irivers6119/diagram-generator:latest
+  irivers1982/diagram-generator:latest
 ```
 
 ## Workflow Features
@@ -121,7 +121,7 @@ Test Docker Hub authentication locally:
 
 ```bash
 # Set your credentials
-export DOCKERHUB_USERNAME="irivers6119"
+export DOCKERHUB_USERNAME="irivers1982"
 export DOCKERHUB_TOKEN="your-access-token"
 
 # Run the test script
