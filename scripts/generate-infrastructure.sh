@@ -7,6 +7,7 @@ set -e
 
 INPUT_PATH=${INPUT_INPUT_PATH:-"/workspace"}
 OUTPUT_PATH=${INPUT_OUTPUT_DIR:-"/workspace/docs/diagrams/infrastructure"}
+CHART_FORMAT=${INPUT_CHART_FORMAT:-"both"}
 CLOUD_PROVIDERS=${INPUT_CLOUD_PROVIDERS:-"aws,azure,gcp"}
 INCLUDE_NETWORKING=${INPUT_INCLUDE_NETWORKING:-"true"}
 INCLUDE_SECURITY_GROUPS=${INPUT_INCLUDE_SECURITY_GROUPS:-"true"}
@@ -14,6 +15,7 @@ INCLUDE_SECURITY_GROUPS=${INPUT_INCLUDE_SECURITY_GROUPS:-"true"}
 echo "🏗️ Generating infrastructure diagrams..."
 echo "Input path: $INPUT_PATH"
 echo "Output path: $OUTPUT_PATH"
+echo "Chart format: $CHART_FORMAT"
 echo "Cloud providers: $CLOUD_PROVIDERS"
 echo "Include networking: $INCLUDE_NETWORKING"
 echo "Include security groups: $INCLUDE_SECURITY_GROUPS"
@@ -343,60 +345,286 @@ EOF
     echo "@enduml" >> "$OUTPUT_PATH/azure-infrastructure.puml"
 }
 
+# Function to generate Mermaid architecture diagram for AWS
+generate_aws_mermaid_architecture() {
+    local resources="$1"
+    
+    echo "📊 Generating AWS Mermaid architecture diagram..."
+    
+    cat > "$OUTPUT_PATH/aws-architecture.md" << EOF
+# AWS Infrastructure Architecture
+
+Generated on: $(date -u)
+
+```mermaid
+architecture-beta
+    group aws_cloud(logos:aws)[AWS Cloud Infrastructure]
+
+EOF
+
+    # Parse AWS resources and create appropriate services with logos
+    echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
+        # Map AWS resource types to appropriate logos
+        case "$type" in
+            *"Lambda"*|*"function"*)
+                echo "    service $name(logos:aws-lambda)[$name - Lambda Function] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"RDS"*|*"Aurora"*|*"database"*)
+                echo "    service $name(logos:aws-aurora)[$name - RDS Database] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"S3"*|*"bucket"*)
+                echo "    service $name(logos:aws-s3)[$name - S3 Storage] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"EC2"*|*"instance"*)
+                echo "    service $name(logos:aws-ec2)[$name - EC2 Instance] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"DynamoDB"*|*"dynamodb"*)
+                echo "    service $name(logos:aws-dynamodb)[$name - DynamoDB] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"API"*|*"Gateway"*)
+                echo "    service $name(logos:aws-api-gateway)[$name - API Gateway] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"CloudFront"*|*"CDN"*)
+                echo "    service $name(logos:aws-cloudfront)[$name - CloudFront] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"Cognito"*)
+                echo "    service $name(logos:aws-cognito)[$name - Cognito Auth] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"SNS"*)
+                echo "    service $name(logos:aws-sns)[$name - SNS] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"SQS"*)
+                echo "    service $name(logos:aws-sqs)[$name - SQS] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"CloudWatch"*)
+                echo "    service $name(logos:aws-cloudwatch)[$name - CloudWatch] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"VPC"*|*"Network"*)
+                echo "    service $name(logos:aws-vpc)[$name - VPC] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *"IAM"*)
+                echo "    service $name(logos:aws-iam)[$name - IAM] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;; 
+            *)
+                echo "    service $name(logos:aws)[$name - AWS Service] in aws_cloud" >> "$OUTPUT_PATH/aws-architecture.md"
+                ;;
+        esac
+    done
+
+    # Add some logical connections (simplified)
+    cat >> "$OUTPUT_PATH/aws-architecture.md" << EOF
+
+    %% Example connections - customize based on your architecture
+    %% api_gateway:R --> L:lambda
+    %% lambda:R --> L:rds
+    %% lambda:B --> T:dynamodb
+```
+
+## AWS Services Detected
+
+EOF
+
+    echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/aws-architecture.md"
+    done
+    
+    echo "" >> "$OUTPUT_PATH/aws-architecture.md"
+}
+
+# Function to generate Mermaid architecture diagram for Azure
+generate_azure_mermaid_architecture() {
+    local resources="$1"
+    
+    echo "📊 Generating Azure Mermaid architecture diagram..."
+    
+    cat > "$OUTPUT_PATH/azure-architecture.md" << EOF
+# Azure Infrastructure Architecture
+
+Generated on: $(date -u)
+
+\`\`\`mermaid
+architecture-beta
+    group azure_cloud(logos:azure)[Azure Cloud Infrastructure]
+
+EOF
+
+    # Parse Azure resources and create appropriate services with Azure logo
+    echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
+        # All Azure services use the main Azure logo since iconify doesn't have individual Azure service icons
+        case "$type" in
+            *"Web"*|*"App"*|*"sites"*)
+                echo "    service $name(logos:azure)[$name - App Service] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Function"*|*"functions"*)
+                echo "    service $name(logos:azure)[$name - Azure Functions] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Sql"*|*"Database"*|*"servers"*)
+                echo "    service $name(logos:azure)[$name - SQL Database] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Storage"*|*"storageAccounts"*)
+                echo "    service $name(logos:azure)[$name - Storage Account] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Cosmos"*|*"DocumentDB"*)
+                echo "    service $name(logos:azure)[$name - Cosmos DB] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"KeyVault"*|*"vaults"*)
+                echo "    service $name(logos:azure)[$name - Key Vault] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Network"*|*"virtualNetworks"*)
+                echo "    service $name(logos:azure)[$name - Virtual Network] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Container"*|*"containerGroups"*)
+                echo "    service $name(logos:azure)[$name - Container Instance] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *"Compute"*|*"virtualMachines"*)
+                echo "    service $name(logos:azure)[$name - Virtual Machine] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+            *)
+                echo "    service $name(logos:azure)[$name - Azure Service] in azure_cloud" >> "$OUTPUT_PATH/azure-architecture.md"
+                ;;
+        esac
+    done
+
+    # Add some logical connections (simplified)
+    cat >> "$OUTPUT_PATH/azure-architecture.md" << EOF
+
+    %% Example connections - customize based on your architecture
+    %% app_service:R --> L:sql_database
+    %% functions:B --> T:cosmos_db
+    %% api_management:R --> L:app_service
+\`\`\`
+
+## Azure Services Detected
+
+EOF
+
+    echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/azure-architecture.md"
+    done
+    
+    echo "" >> "$OUTPUT_PATH/azure-architecture.md"
+}
+
+# Function to generate multi-cloud Mermaid architecture
+generate_multicloud_mermaid_architecture() {
+    local resources="$1"
+    
+    echo "📊 Generating Multi-Cloud Mermaid architecture diagram..."
+    
+    cat > "$OUTPUT_PATH/multicloud-architecture.md" << EOF
+# Multi-Cloud Infrastructure Architecture
+
+Generated on: $(date -u)
+
+\`\`\`mermaid
+architecture-beta
+EOF
+
+    # Check if we have AWS resources
+    if echo -e "$resources" | grep -q "aws_\|AWS::"; then
+        echo "    group aws_region(logos:aws)[AWS Region]" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    fi
+
+    # Check if we have Azure resources
+    if echo -e "$resources" | grep -q "Microsoft\.\|bicep\|arm\|azure"; then
+        echo "    group azure_region(logos:azure)[Azure Region]" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    fi
+
+    echo "" >> "$OUTPUT_PATH/multicloud-architecture.md"
+
+    # Add AWS services
+    echo -e "$resources" | grep "aws_\|AWS::" | head -5 | while IFS='|' read -r platform type name description; do
+        case "$type" in
+            *"Lambda"*|*"function"*)
+                echo "    service aws_$name(logos:aws-lambda)[$name] in aws_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"RDS"*|*"Aurora"*|*"database"*)
+                echo "    service aws_$name(logos:aws-aurora)[$name] in aws_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *"S3"*|*"bucket"*)
+                echo "    service aws_$name(logos:aws-s3)[$name] in aws_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+            *)
+                echo "    service aws_$name(logos:aws)[$name] in aws_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+                ;;
+        esac
+    done
+
+    # Add Azure services
+    echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | head -5 | while IFS='|' read -r platform type name description; do
+        echo "    service azure_$name(logos:azure)[$name] in azure_region" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    done
+
+    cat >> "$OUTPUT_PATH/multicloud-architecture.md" << EOF
+
+    %% Cross-cloud connections example
+    %% aws_service{group}:R --> L:azure_service{group}
+\`\`\`
+
+## Infrastructure Summary
+
+### AWS Services
+EOF
+
+    echo -e "$resources" | grep "aws_\|AWS::" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    done
+
+    echo "" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    echo "### Azure Services" >> "$OUTPUT_PATH/multicloud-architecture.md"
+
+    echo -e "$resources" | grep "Microsoft\.\|bicep\|arm\|azure" | while IFS='|' read -r platform type name description; do
+        echo "- **$name** ($type): $description" >> "$OUTPUT_PATH/multicloud-architecture.md"
+    done
+    
+    echo "" >> "$OUTPUT_PATH/multicloud-architecture.md"
+}
+
 # Function to generate Kubernetes diagram
 generate_kubernetes_diagram() {
     local resources="$1"
     
-    echo "📊 Generating Kubernetes infrastructure diagram..."
+    echo "🐛 Generating Kubernetes infrastructure diagram..."
     
     cat > "$OUTPUT_PATH/kubernetes-infrastructure.puml" << EOF
 @startuml Kubernetes_Infrastructure
 !theme plain
 
-skinparam package {
-    BackgroundColor #E6F7FF
-    BorderColor #1890FF
-}
-
 title Kubernetes Infrastructure
 
 EOF
 
-    # Group by namespace
-    local namespaces=$(echo "$resources" | grep "kubernetes" | cut -d'|' -f4 | sort -u)
-    
-    while IFS= read -r namespace; do
-        if [ -n "$namespace" ]; then
-            echo "package \"Namespace: $namespace\" {" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-            
-            echo "$resources" | grep "kubernetes" | grep "|$namespace|" | while IFS='|' read -r source kind name ns extra1 extra2; do
-                case "$kind" in
-                    "Deployment"|"StatefulSet"|"DaemonSet")
-                        echo "  component [$name] <<$kind>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                    "Service")
-                        echo "  interface \"$name\" as ${name}_svc <<Service>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                    "Ingress")
-                        echo "  boundary \"$name\" as ${name}_ingress <<Ingress>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                    "ConfigMap"|"Secret")
-                        echo "  storage \"$name\" as ${name}_config <<$kind>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                    "PersistentVolumeClaim")
-                        echo "  database \"$name\" as ${name}_pvc <<PVC>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                    *)
-                        echo "  component \"$name\" as $name <<$kind>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-                        ;;
-                esac
-            done
-            
-            echo "}" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
-            echo "" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+    echo "$resources" | grep "kubernetes" | while IFS='|' read -r source type name namespace extra; do
+        if [ -n "$name" ]; then
+            case "$type" in
+                "Deployment"|"deployment")
+                    echo "component \"$name\" as $name {" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    echo "  note : Deployment" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    if [ -n "$namespace" ] && [ "$namespace" != "default" ]; then
+                        echo "  note : Namespace: $namespace" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    fi
+                    echo "}" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    ;;
+                "Service"|"service")
+                    echo "interface \"$name\" as ${name}_svc" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    echo "$name -- ${name}_svc" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    ;;
+                "ConfigMap"|"configmap")
+                    echo "database \"$name\" as ${name}_cm" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    echo "$name ..> ${name}_cm : uses" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    ;;
+                "Secret"|"secret")
+                    echo "database \"$name\" as ${name}_secret <<secret>>" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    echo "$name ..> ${name}_secret : uses" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    ;;
+                "Ingress"|"ingress")
+                    echo "cloud \"$name\" as ${name}_ingress" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
+                    ;;
+            esac
         fi
     done
-    
+
+    echo "" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
     echo "@enduml" >> "$OUTPUT_PATH/kubernetes-infrastructure.puml"
 }
 
@@ -490,27 +718,49 @@ fi
 if [ -n "$all_resources" ]; then
     # AWS diagram
     if echo "$CLOUD_PROVIDERS" | grep -q "aws" && echo -e "$all_resources" | grep -q "aws_\|AWS::"; then
-        generate_aws_diagram "$all_resources"
+        if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_aws_diagram "$all_resources"
+        fi
+        if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_aws_mermaid_architecture "$all_resources"
+        fi
     fi
     
     # Azure diagram
     if echo "$CLOUD_PROVIDERS" | grep -q "azure" && echo -e "$all_resources" | grep -q "Microsoft\.\|bicep\|arm"; then
-        generate_azure_diagram "$all_resources"
+        if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_azure_diagram "$all_resources"
+        fi
+        if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_azure_mermaid_architecture "$all_resources"
+        fi
+    fi
+    
+    # Multi-cloud architecture if both AWS and Azure are present
+    if echo "$CLOUD_PROVIDERS" | grep -q "aws" && echo "$CLOUD_PROVIDERS" | grep -q "azure"; then
+        if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_multicloud_mermaid_architecture "$all_resources"
+        fi
     fi
     
     # Kubernetes diagram
     if echo -e "$all_resources" | grep -q "kubernetes"; then
-        generate_kubernetes_diagram "$all_resources"
+        if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_kubernetes_diagram "$all_resources"
+        fi
     fi
     
     # Docker diagram
     if echo -e "$all_resources" | grep -q "docker"; then
-        generate_docker_diagram "$all_resources"
+        if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+            generate_docker_diagram "$all_resources"
+        fi
     fi
     
     # Generate overview diagram
-    echo "📊 Generating infrastructure overview..."
-    cat > "$OUTPUT_PATH/infrastructure-overview.puml" << EOF
+    if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+        echo "📊 Generating infrastructure overview..."
+        cat > "$OUTPUT_PATH/infrastructure-overview.puml" << EOF
 @startuml Infrastructure_Overview
 !theme plain
 
@@ -520,19 +770,20 @@ note top : Complete infrastructure stack across all platforms
 
 EOF
 
-    # Count resources by type
-    local resource_counts=$(echo -e "$all_resources" | cut -d'|' -f1 | sort | uniq -c | sort -nr)
-    
-    echo "$resource_counts" | while read -r count platform; do
-        if [ -n "$platform" ] && [ "$count" -gt 0 ]; then
-            echo "package \"$platform ($count resources)\" {" >> "$OUTPUT_PATH/infrastructure-overview.puml"
-            echo "  component \"$platform Resources\" as ${platform}_resources" >> "$OUTPUT_PATH/infrastructure-overview.puml"
-            echo "}" >> "$OUTPUT_PATH/infrastructure-overview.puml"
-            echo "" >> "$OUTPUT_PATH/infrastructure-overview.puml"
-        fi
-    done
-    
-    echo "@enduml" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+        # Count resources by type
+        resource_counts=$(echo -e "$all_resources" | cut -d'|' -f1 | sort | uniq -c | sort -nr)
+        
+        echo "$resource_counts" | while read -r count platform; do
+            if [ -n "$platform" ] && [ "$count" -gt 0 ]; then
+                echo "package \"$platform ($count resources)\" {" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+                echo "  component \"$platform Resources\" as ${platform}_resources" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+                echo "}" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+                echo "" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+            fi
+        done
+        
+        echo "@enduml" >> "$OUTPUT_PATH/infrastructure-overview.puml"
+    fi
 fi
 
 # Create index file
@@ -540,24 +791,48 @@ cat > "$OUTPUT_PATH/index.md" << EOF
 # Infrastructure Diagrams
 
 Generated on: $(date -u)
+Chart Format: $CHART_FORMAT
 
 ## Available Infrastructure Diagrams
 
 EOF
 
-for puml_file in "$OUTPUT_PATH"/*.puml; do
-    if [ -f "$puml_file" ]; then
-        filename=$(basename "$puml_file" .puml)
-        title=$(echo "$filename" | sed 's/-/ /g' | sed 's/\b\w/\U&/g')
-        echo "- **[$title]($filename.puml)** - $(get_infra_description "$filename")" >> "$OUTPUT_PATH/index.md"
-    fi
-done
+if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+    echo "### PlantUML Diagrams (.puml)" >> "$OUTPUT_PATH/index.md"
+    echo "" >> "$OUTPUT_PATH/index.md"
+
+    for puml_file in "$OUTPUT_PATH"/*.puml; do
+        if [ -f "$puml_file" ]; then
+            filename=$(basename "$puml_file" .puml)
+            title=$(echo "$filename" | sed 's/-/ /g' | sed 's/\b\w/\U&/g')
+            echo "- **[$title]($filename.puml)** - $(get_infra_description "$filename")" >> "$OUTPUT_PATH/index.md"
+        fi
+    done
+
+    echo "" >> "$OUTPUT_PATH/index.md"
+fi
+
+if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+    echo "### Mermaid Architecture Diagrams (.md)" >> "$OUTPUT_PATH/index.md"
+    echo "" >> "$OUTPUT_PATH/index.md"
+
+    for md_file in "$OUTPUT_PATH"/*-architecture.md; do
+        if [ -f "$md_file" ]; then
+            filename=$(basename "$md_file" .md)
+            title=$(echo "$filename" | sed 's/-/ /g' | sed 's/\b\w/\U&/g')
+            echo "- **[$title]($filename.md)** - $(get_infra_description "$filename") with logos" >> "$OUTPUT_PATH/index.md"
+        fi
+    done
+
+    echo "" >> "$OUTPUT_PATH/index.md"
+fi
 
 # Function to get infrastructure description
 get_infra_description() {
     case "$1" in
         *"aws"*) echo "Amazon Web Services infrastructure resources" ;;
         *"azure"*) echo "Microsoft Azure infrastructure resources" ;;
+        *"multicloud"*) echo "Multi-cloud infrastructure across AWS and Azure" ;;
         *"kubernetes"*) echo "Kubernetes cluster resources and deployments" ;;
         *"docker"*) echo "Docker containers and compose services" ;;
         *"overview"*) echo "Complete infrastructure overview across all platforms" ;;
@@ -568,10 +843,17 @@ get_infra_description() {
 echo "" >> "$OUTPUT_PATH/index.md"
 echo "## Configuration" >> "$OUTPUT_PATH/index.md"
 echo "" >> "$OUTPUT_PATH/index.md"
+echo "- **Chart Format**: $CHART_FORMAT" >> "$OUTPUT_PATH/index.md"
 echo "- **Cloud Providers**: $CLOUD_PROVIDERS" >> "$OUTPUT_PATH/index.md"
 echo "- **Include Networking**: $INCLUDE_NETWORKING" >> "$OUTPUT_PATH/index.md"
 echo "- **Include Security Groups**: $INCLUDE_SECURITY_GROUPS" >> "$OUTPUT_PATH/index.md"
-echo "- **Files Generated**: $(ls -1 "$OUTPUT_PATH"/*.puml 2>/dev/null | wc -l)" >> "$OUTPUT_PATH/index.md"
+
+if [ "$CHART_FORMAT" = "plantuml" ] || [ "$CHART_FORMAT" = "both" ]; then
+    echo "- **PlantUML Files Generated**: $(ls -1 "$OUTPUT_PATH"/*.puml 2>/dev/null | wc -l)" >> "$OUTPUT_PATH/index.md"
+fi
+if [ "$CHART_FORMAT" = "mermaid" ] || [ "$CHART_FORMAT" = "both" ]; then
+    echo "- **Mermaid Files Generated**: $(ls -1 "$OUTPUT_PATH"/*-architecture.md 2>/dev/null | wc -l)" >> "$OUTPUT_PATH/index.md"
+fi
 
 echo "" >> "$OUTPUT_PATH/index.md"
 echo "## Infrastructure Statistics" >> "$OUTPUT_PATH/index.md"

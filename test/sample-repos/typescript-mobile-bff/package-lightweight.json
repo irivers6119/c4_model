@@ -1,0 +1,84 @@
+{
+  "name": "mobile-bff-typescript-lightweight",
+  "version": "1.0.0",
+  "description": "Lightweight Backend for Frontend service - Memory Optimized",
+  "main": "dist/server.js",
+  "scripts": {
+    "start": "node dist/server.js",
+    "dev": "nodemon --max-old-space-size=512 src/server.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "test": "jest --maxWorkers=2 --forceExit",
+    "test:coverage": "jest --coverage --maxWorkers=2",
+    "lint": "eslint src/**/*.ts --cache",
+    "clean": "rimraf dist",
+    "prebuild": "npm run clean"
+  },
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "express",
+    "lightweight",
+    "memory-optimized"
+  ],
+  "author": "Development Team",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "joi": "^17.11.0",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "compression": "^1.7.4",
+    "morgan": "^1.10.0",
+    "dotenv": "^16.3.1",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.5",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/cors": "^2.8.17",
+    "@types/compression": "^1.7.5",
+    "@types/morgan": "^1.9.9",
+    "@types/uuid": "^9.0.7",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.1",
+    "nodemon": "^3.0.2",
+    "rimraf": "^5.0.5"
+  },
+  "optionalDependencies": {
+    "socket.io": "^4.7.5",
+    "bcryptjs": "^2.4.3",
+    "mongoose": "^8.0.3",
+    "redis": "^4.6.10",
+    "winston": "^3.11.0",
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "axios": "^1.6.2",
+    "node-cron": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": ["<rootDir>/src"],
+    "testMatch": ["**/__tests__/**/*.ts", "**/?(*.)+(spec|test).ts"],
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/**/*.d.ts",
+      "!src/server.ts"
+    ],
+    "coverageDirectory": "coverage",
+    "coverageReporters": ["text"],
+    "maxWorkers": 2,
+    "cache": false
+  },
+  "nodemonConfig": {
+    "watch": ["src"],
+    "ext": "ts",
+    "exec": "node --max-old-space-size=512 -r ts-node/register src/server.ts"
+  }
+}

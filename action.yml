@@ -22,6 +22,11 @@ inputs:
     required: false
     default: 'c4,uml,erd,dependency'
   
+  chart-format:
+    description: 'Chart format to use (plantuml, mermaid, or both)'
+    required: false
+    default: 'both'
+  
   output-formats:
     description: 'Output image formats (png,svg,pdf)'
     required: false
@@ -68,6 +73,8 @@ runs:
         INPUT_PATH: ${{ inputs.input-path }}
         OUTPUT_PATH: ${{ inputs.output-path }}
         DIAGRAM_TYPES: ${{ inputs.diagram-types }}
+        CHART_FORMAT: ${{ inputs.chart-format }}
+        CHART_FORMAT_SET: ${{ inputs.chart-format != '' && inputs.chart-format != 'both' }}
         OUTPUT_FORMATS: ${{ inputs.output-formats }}
         PLANTUML_JAR: /opt/plantuml/plantuml.jar
       run: |

@@ -1,0 +1,124 @@
+# Memory-Optimized Configuration
+# This configuration prioritizes memory efficiency over feature completeness
+
+# Chart format settings (unchanged)
+chart_format: "plantuml"  # PlantUML uses less memory than Mermaid for large diagrams
+
+# Memory optimization settings
+memory_optimization:
+  enabled: true
+  mode: "balanced"  # Options: minimal, balanced, performance
+  
+  # Container memory limits
+  container_limits:
+    analyzer: "256MB"
+    c4_generator: "256MB"
+    uml_generator: "512MB"  # UML needs more memory for complex diagrams
+    erd_generator: "256MB"
+    dependency_mapper: "256MB"
+    renderer: "128MB"
+  
+  # JVM memory settings
+  java_heap_size: "256m"
+  java_gc: "G1GC"  # More memory efficient than default
+  
+  # Node.js memory settings
+  node_max_old_space: "512"  # MB
+  
+  # Python optimization
+  python_optimize_level: 2
+  python_no_bytecode: true
+
+# Output optimization
+output:
+  # Reduce output formats to save memory
+  formats: ["png"]  # Remove SVG and PDF to save memory
+  compression: true
+  max_diagram_size: "2048x2048"  # Limit diagram size
+  
+  # Cleanup settings
+  auto_cleanup: true
+  retention_days: 7
+  
+# Feature toggles (disable memory-heavy features)
+features:
+  # Core features (keep enabled)
+  c4_diagrams: true
+  uml_diagrams: true
+  erd_diagrams: true
+  dependency_maps: true
+  
+  # Heavy features (can be disabled for memory savings)
+  infrastructure_diagrams: false  # Heavy AWS/Azure logo processing
+  detailed_analysis: false        # Comprehensive code analysis
+  external_dependencies: false    # Skip external API calls
+  code_metrics: false             # Skip complexity calculations
+  
+  # Optional features
+  diagram_animations: false       # Memory intensive
+  interactive_diagrams: false     # Requires additional JS libraries
+  diagram_templates: true         # Lightweight templates only
+
+# Lazy loading configuration
+lazy_loading:
+  enabled: true
+  # Load dependencies only when needed
+  language_parsers:
+    java: "on_demand"
+    python: "on_demand" 
+    typescript: "on_demand"
+    go: "on_demand"
+    terraform: "on_demand"
+  
+  # Cache settings for memory efficiency
+  cache:
+    enabled: true
+    max_size: "50MB"
+    ttl: 3600  # 1 hour
+
+# Concurrency settings (reduce for memory efficiency)
+concurrency:
+  max_parallel_jobs: 2      # Reduced from default 4
+  max_workers_per_job: 1    # Single worker per job
+  
+# Analysis depth (reduce for memory savings)
+analysis:
+  max_file_size: "1MB"     # Skip large files
+  max_directory_depth: 5   # Limit recursion depth
+  exclude_patterns:
+    - "node_modules"
+    - ".git"
+    - "vendor"
+    - "target"
+    - "dist"
+    - "build"
+    - "*.log"
+    - "*.tmp"
+    
+# Docker optimization
+docker:
+  use_lightweight_images: true
+  multi_stage_builds: true
+  layer_caching: true
+  
+  # Base image preferences (ordered by memory efficiency)
+  base_images:
+    - "alpine:3.19"          # Most memory efficient
+    - "debian:bullseye-slim" # Good balance
+    - "ubuntu:22.04"         # Fallback only
+  
+  # Resource limits
+  default_memory_limit: "256MB"
+  default_cpu_limit: "1.0"
+
+# Monitoring and alerting
+monitoring:
+  memory_threshold_warning: 80   # Warn at 80% memory usage
+  memory_threshold_critical: 95  # Critical at 95% memory usage
+  enable_metrics: false          # Disable to save memory
+  
+# Development mode settings
+development:
+  reduced_logging: true
+  skip_optional_validations: true
+  disable_debug_output: true

@@ -7,6 +7,7 @@ set -e
 
 INPUT_PATH=${INPUT_INPUT_PATH:-"/workspace"}
 OUTPUT_PATH=${INPUT_OUTPUT_DIR:-"/workspace/docs/diagrams/c4"}
+CHART_FORMAT=${INPUT_CHART_FORMAT:-"both"}
 REPO_TYPE=${INPUT_REPO_TYPE:-"application"}
 LANGUAGES=${INPUT_LANGUAGES:-""}
 INCLUDE_EXTERNAL=${INPUT_INCLUDE_EXTERNAL_DEPENDENCIES:-"true"}
@@ -14,6 +15,7 @@ INCLUDE_EXTERNAL=${INPUT_INCLUDE_EXTERNAL_DEPENDENCIES:-"true"}
 echo "🏗️ Generating C4 diagrams..."
 echo "Input path: $INPUT_PATH"
 echo "Output path: $OUTPUT_PATH"
+echo "Chart format: $CHART_FORMAT"
 echo "Repository type: $REPO_TYPE"
 echo "Languages: $LANGUAGES"
 

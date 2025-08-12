@@ -1,0 +1,74 @@
+# Lightweight Repository Analyzer - Optimized for Memory Efficiency
+FROM alpine:3.19 AS builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    nodejs npm \
+    python3 py3-pip py3-venv \
+    openjdk17-jre-headless \
+    git curl \
+    && rm -rf /var/cache/apk/*
+
+# Create minimal Python environment
+RUN python3 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install only essential Python tools (reduced from 7 to 4)
+RUN pip install --no-cache-dir --no-compile \
+    astroid==3.0.0 \
+    pycparser==2.21 \
+    pyyaml==6.0.1 \
+    gitpython==3.1.40
+
+# Install only essential Node.js tools (reduced from 5 to 3)
+RUN npm install -g --production \
+    typescript@5.2.2 \
+    @typescript-eslint/parser@6.14.0 \
+    dependency-cruiser@15.0.0
+
+# Download PlantUML (lightweight approach)
+RUN curl -L -o /opt/plantuml.jar \
+    https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar
+
+# === RUNTIME STAGE ===
+FROM alpine:3.19 AS runtime
+
+# Install minimal runtime dependencies only
+RUN apk add --no-cache \
+    nodejs \
+    python3 \
+    openjdk17-jre-headless \
+    git \
+    graphviz \
+    && rm -rf /var/cache/apk/*
+
+# Copy virtual environment and tools from builder
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=builder /usr/local/bin/tsc /usr/local/bin/
+COPY --from=builder /usr/local/bin/dependency-cruiser /usr/local/bin/
+COPY --from=builder /opt/plantuml.jar /opt/plantuml.jar
+
+# Set environment
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy analysis scripts
+COPY scripts/ /opt/scripts/
+COPY templates/ /opt/templates/
+
+# Set working directory
+WORKDIR /workspace
+
+# Make scripts executable
+RUN chmod +x /opt/scripts/*.sh
+
+# Add resource limits for memory efficiency
+ENV NODE_OPTIONS="--max-old-space-size=512"
+ENV PYTHONOPTIMIZE=2
+ENV JAVA_OPTS="-Xmx256m -XX:+UseG1GC -XX:+UseStringDeduplication"
+
+# Health check with minimal overhead
+HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=2 \
+    CMD java -Xmx64m -jar /opt/plantuml.jar -version > /dev/null
+
+ENTRYPOINT ["/opt/scripts/analyze-repository.sh"]

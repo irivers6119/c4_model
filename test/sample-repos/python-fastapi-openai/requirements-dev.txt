@@ -1,0 +1,14 @@
+# Development dependencies - install separately when needed
+# pip install -r requirements-dev.txt
+
+# Testing
+pytest==7.4.4
+pytest-asyncio==0.23.0
+pytest-cov==4.1.0
+
+# Optional heavy dependencies - install only when features are needed
+openai==1.54.0          # Only when AI features required
+redis==5.1.0            # Only when Redis caching needed
+sqlalchemy==2.0.25      # Only when ORM needed
+alembic==1.13.0         # Only when migrations needed
+cryptography==43.0.1    # Only when advanced crypto needed

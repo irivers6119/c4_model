@@ -27,6 +27,15 @@ on:
           - 'c4,uml'
           - 'c4,uml,erd,dependency'
           - 'infrastructure'
+      chart_format:
+        description: 'Chart format to use for diagram generation'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - 'plantuml'
+          - 'mermaid'
+          - 'both'
 
 jobs:
   generate-diagrams:
@@ -47,6 +56,7 @@ jobs:
           input-path: '.'
           output-path: './docs/diagrams'
           diagram-types: ${{ github.event.inputs.diagram_types || 'c4,uml,erd,dependency' }}
+          chart-format: ${{ github.event.inputs.chart_format || 'both' }}
           output-formats: 'png,svg'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 

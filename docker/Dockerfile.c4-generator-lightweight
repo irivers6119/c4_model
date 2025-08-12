@@ -1,0 +1,53 @@
+# Lightweight C4 Generator - Minimal JVM Footprint
+FROM alpine:3.19 AS builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    openjdk17-jdk \
+    python3 py3-pip \
+    curl git \
+    && rm -rf /var/cache/apk/*
+
+# Install minimal Python dependencies
+RUN pip install --no-cache-dir --no-compile \
+    pyyaml==6.0.1 \
+    jinja2==3.1.2 \
+    gitpython==3.1.40
+
+# Download PlantUML
+RUN curl -L -o /opt/plantuml.jar \
+    https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar
+
+# === RUNTIME STAGE ===
+FROM alpine:3.19 AS runtime
+
+# Install minimal runtime
+RUN apk add --no-cache \
+    openjdk17-jre-headless \
+    python3 \
+    graphviz \
+    git \
+    && rm -rf /var/cache/apk/*
+
+# Copy artifacts from builder
+COPY --from=builder /usr/lib/python3.11/site-packages /usr/lib/python3.11/site-packages
+COPY --from=builder /opt/plantuml.jar /opt/plantuml.jar
+
+# Copy C4 generation scripts
+COPY c4-scripts/ /opt/c4-scripts/
+COPY c4-templates/ /opt/c4-templates/
+
+WORKDIR /workspace
+
+# Make scripts executable
+RUN chmod +x /opt/c4-scripts/*.sh
+
+# Memory-optimized JVM settings
+ENV JAVA_OPTS="-Xmx256m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxRAMPercentage=75"
+ENV PYTHONOPTIMIZE=2
+
+# Lightweight health check
+HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=2 \
+    CMD java -Xmx32m -jar /opt/plantuml.jar -version > /dev/null
+
+ENTRYPOINT ["/opt/c4-scripts/generate-c4.sh"]

@@ -7,6 +7,7 @@ set -e
 
 INPUT_PATH=${INPUT_INPUT_PATH:-"/workspace"}
 OUTPUT_PATH=${INPUT_OUTPUT_DIR:-"/workspace/docs/diagrams/uml"}
+CHART_FORMAT=${INPUT_CHART_FORMAT:-"both"}
 LANGUAGES=${INPUT_LANGUAGES:-""}
 INCLUDE_PRIVATE=${INPUT_INCLUDE_PRIVATE_MEMBERS:-"false"}
 MAX_DEPTH=${INPUT_MAX_DEPTH:-"3"}
@@ -14,6 +15,7 @@ MAX_DEPTH=${INPUT_MAX_DEPTH:-"3"}
 echo "🏗️ Generating UML diagrams..."
 echo "Input path: $INPUT_PATH"
 echo "Output path: $OUTPUT_PATH"
+echo "Chart format: $CHART_FORMAT"
 echo "Languages: $LANGUAGES"
 echo "Include private members: $INCLUDE_PRIVATE"
 echo "Max depth: $MAX_DEPTH"

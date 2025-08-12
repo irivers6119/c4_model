@@ -1,0 +1,403 @@
+name: Security Vulnerability Scan
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly Monday at 2 AM UTC
+  push:
+    branches: [ main, master ]
+    paths:
+      - '**/requirements.txt'
+      - '**/package.json'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - '**/requirements.txt'
+      - '**/package.json'
+      - '**/Dockerfile*'
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: 'Type of security scan to run'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - 'full'
+          - 'dependencies-only'
+          - 'containers-only'
+          - 'actions-only'
+
+env:
+  SECURITY_REPORT_PATH: './security-reports'
+
+jobs:
+  dependency-scan:
+    name: Dependency Vulnerability Scan
+    runs-on: ubuntu-latest
+    if: github.event.inputs.scan_type == 'full' || github.event.inputs.scan_type == 'dependencies-only' || github.event.inputs.scan_type == ''
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Create security reports directory
+        run: mkdir -p ${{ env.SECURITY_REPORT_PATH }}
+
+      - name: Install Python security tools
+        run: |
+          pip install --upgrade pip
+          pip install safety pip-audit bandit semgrep
+
+      - name: Scan Python dependencies for CVEs
+        run: |
+          echo "🐍 Scanning Python dependencies for vulnerabilities..."
+          find . -name "requirements.txt" -type f | while read -r req_file; do
+            echo "Scanning: $req_file"
+            echo "## $(basename $(dirname $req_file)) Python Dependencies" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md
+            echo "" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md
+            
+            # pip-audit scan
+            pip-audit --requirement "$req_file" --format=json --output="${req_file}-audit.json" || true
+            pip-audit --requirement "$req_file" --format=text >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md || true
+            echo "" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md
+            
+            # Safety scan  
+            safety check --file "$req_file" --json --output="${req_file}-safety.json" || true
+            echo "### Safety Check Results" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md
+            safety check --file "$req_file" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md || true
+            echo "" >> ${{ env.SECURITY_REPORT_PATH }}/python-audit.md
+          done
+
+      - name: Scan Node.js dependencies for vulnerabilities
+        run: |
+          echo "📦 Scanning Node.js dependencies for vulnerabilities..."
+          find . -name "package.json" -type f | while read -r pkg_file; do
+            pkg_dir=$(dirname "$pkg_file")
+            echo "Scanning: $pkg_file"
+            cd "$pkg_dir"
+            
+            echo "## $(basename $pkg_dir) Node.js Dependencies" >> "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/nodejs-audit.md"
+            echo "" >> "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/nodejs-audit.md"
+            
+            # Create package-lock if it doesn't exist
+            if [ ! -f "package-lock.json" ]; then
+              npm install --package-lock-only --ignore-scripts
+            fi
+            
+            # npm audit
+            npm audit --audit-level=moderate --json > "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/$(basename $pkg_dir)-audit.json" || true
+            echo "### npm audit results" >> "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/nodejs-audit.md"
+            npm audit --audit-level=moderate >> "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/nodejs-audit.md" || true
+            echo "" >> "$GITHUB_WORKSPACE/${{ env.SECURITY_REPORT_PATH }}/nodejs-audit.md"
+            
+            cd "$GITHUB_WORKSPACE"
+          done
+
+      - name: Python code security analysis
+        run: |
+          echo "🔒 Running Python security analysis with bandit..."
+          find . -name "*.py" -path "*/test/*" -prune -o -name "*.py" -print | head -100 | xargs bandit -r -f json -o ${{ env.SECURITY_REPORT_PATH }}/bandit-report.json || true
+          bandit -r . --exclude="*/test/*,*/tests/*" -f txt > ${{ env.SECURITY_REPORT_PATH }}/bandit-report.txt || true
+
+      - name: Upload dependency scan artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-scan-results
+          path: |
+            ${{ env.SECURITY_REPORT_PATH }}/
+            **/*-audit.json
+            **/*-safety.json
+          retention-days: 30
+
+  container-scan:
+    name: Container Security Scan  
+    runs-on: ubuntu-latest
+    if: github.event.inputs.scan_type == 'full' || github.event.inputs.scan_type == 'containers-only' || github.event.inputs.scan_type == ''
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create security reports directory
+        run: mkdir -p ${{ env.SECURITY_REPORT_PATH }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Install Trivy
+        run: |
+          sudo apt-get update
+          sudo apt-get install wget apt-transport-https gnupg lsb-release
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+          echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install trivy
+
+      - name: Scan Docker files for vulnerabilities
+        run: |
+          echo "🐳 Scanning Docker images for vulnerabilities..."
+          find . -name "Dockerfile*" -type f | while read -r dockerfile; do
+            echo "Scanning: $dockerfile"
+            container_name="security-scan-$(basename $dockerfile | tr '.' '-')"
+            
+            # Build container for scanning
+            docker build -f "$dockerfile" -t "$container_name" . || continue
+            
+            # Trivy scan
+            trivy image --format json --output "${{ env.SECURITY_REPORT_PATH }}/$(basename $dockerfile)-trivy.json" "$container_name" || true
+            trivy image --format table --output "${{ env.SECURITY_REPORT_PATH }}/$(basename $dockerfile)-trivy.txt" "$container_name" || true
+            
+            # Clean up
+            docker rmi "$container_name" || true
+          done
+
+      - name: Scan filesystem for secrets
+        run: |
+          echo "🔍 Scanning for potential secrets and credentials..."
+          trivy fs --security-checks secret --format json --output ${{ env.SECURITY_REPORT_PATH }}/secrets-scan.json . || true
+          trivy fs --security-checks secret --format table . > ${{ env.SECURITY_REPORT_PATH }}/secrets-scan.txt || true
+
+      - name: Upload container scan artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-scan-results
+          path: ${{ env.SECURITY_REPORT_PATH }}/
+          retention-days: 30
+
+  actions-scan:
+    name: GitHub Actions Security Scan
+    runs-on: ubuntu-latest
+    if: github.event.inputs.scan_type == 'full' || github.event.inputs.scan_type == 'actions-only' || github.event.inputs.scan_type == ''
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create security reports directory
+        run: mkdir -p ${{ env.SECURITY_REPORT_PATH }}
+
+      - name: Analyze GitHub Actions for security issues
+        run: |
+          echo "⚙️ Analyzing GitHub Actions workflows for security issues..."
+          
+          # Check for outdated actions
+          echo "## GitHub Actions Security Analysis" > ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+          echo "" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+          
+          find .github/workflows -name "*.yml" -o -name "*.yaml" | while read -r workflow; do
+            echo "### $(basename $workflow)" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            echo "" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            
+            # Extract action versions
+            grep -E "uses:.*@" "$workflow" | sed 's/.*uses: *//' | sort -u >> ${{ env.SECURITY_REPORT_PATH }}/actions-versions.txt
+            
+            # Check for potential security issues
+            echo "**Potential Issues:**" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            
+            # Check for missing pinning
+            if grep -q "uses:.*@main\|uses:.*@master" "$workflow"; then
+              echo "- ⚠️ Actions pinned to main/master branch (consider using specific versions)" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            fi
+            
+            # Check for third-party actions
+            if grep -E "uses: [^(actions|github)]" "$workflow" | grep -v "docker://"; then
+              echo "- ⚠️ Third-party actions detected (review security implications)" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            fi
+            
+            # Check for secrets exposure
+            if grep -i "secret" "$workflow" | grep -v "secrets\."; then
+              echo "- ⚠️ Potential secret exposure (verify proper secrets usage)" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+            fi
+            
+            echo "" >> ${{ env.SECURITY_REPORT_PATH }}/actions-analysis.md
+          done
+
+      - name: Upload actions scan artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actions-scan-results
+          path: ${{ env.SECURITY_REPORT_PATH }}/
+          retention-days: 30
+
+  security-report:
+    name: Generate Security Report
+    runs-on: ubuntu-latest
+    needs: [dependency-scan, container-scan, actions-scan]
+    if: always()
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all scan results
+        uses: actions/download-artifact@v4
+        with:
+          path: scan-results
+
+      - name: Generate comprehensive security report
+        run: |
+          echo "📋 Generating comprehensive security report..."
+          
+          cat > security-summary.md << 'EOF'
+          # Security Scan Summary Report
+          
+          **Scan Date:** $(date -u)
+          **Repository:** ${{ github.repository }}
+          **Commit:** ${{ github.sha }}
+          **Triggered by:** ${{ github.event_name }}
+          
+          ## Scan Results Overview
+          
+          ### Dependency Vulnerabilities
+          EOF
+          
+          # Process dependency scan results
+          if [ -d "scan-results/dependency-scan-results" ]; then
+            echo "- ✅ Python dependency scan completed" >> security-summary.md
+            echo "- ✅ Node.js dependency scan completed" >> security-summary.md
+            echo "- ✅ Code security analysis completed" >> security-summary.md
+          else
+            echo "- ❌ Dependency scan failed or skipped" >> security-summary.md
+          fi
+          
+          echo "" >> security-summary.md
+          echo "### Container Security" >> security-summary.md
+          
+          if [ -d "scan-results/container-scan-results" ]; then
+            echo "- ✅ Docker image vulnerability scan completed" >> security-summary.md
+            echo "- ✅ Filesystem secrets scan completed" >> security-summary.md
+          else
+            echo "- ❌ Container scan failed or skipped" >> security-summary.md
+          fi
+          
+          echo "" >> security-summary.md
+          echo "### GitHub Actions Security" >> security-summary.md
+          
+          if [ -d "scan-results/actions-scan-results" ]; then
+            echo "- ✅ GitHub Actions security analysis completed" >> security-summary.md
+          else
+            echo "- ❌ Actions scan failed or skipped" >> security-summary.md
+          fi
+          
+          echo "" >> security-summary.md
+          echo "## Detailed Reports" >> security-summary.md
+          echo "" >> security-summary.md
+          echo "Detailed scan results are available in the job artifacts." >> security-summary.md
+          
+          # Combine all scan results
+          find scan-results -name "*.md" -exec cat {} \; >> security-summary.md
+
+      - name: Upload comprehensive security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-summary-report
+          path: security-summary.md
+          retention-days: 90
+
+      - name: Comment on PR with security summary
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let summary = '## 🔒 Security Scan Summary\n\n';
+            
+            try {
+              summary += fs.readFileSync('security-summary.md', 'utf8');
+            } catch (error) {
+              summary += '❌ Unable to generate security summary report.';
+            }
+            
+            summary += '\n\n📁 **Detailed Reports:** Available in workflow artifacts';
+            summary += '\n🔄 **Next Steps:** Review any identified vulnerabilities and apply fixes';
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });
+
+  notify-security-team:
+    name: Security Team Notification
+    runs-on: ubuntu-latest
+    needs: [dependency-scan, container-scan, actions-scan]
+    if: failure() && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Send security alert notification
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Create GitHub issue for security vulnerabilities found
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '🚨 Security Vulnerabilities Detected - ' + new Date().toISOString().split('T')[0],
+              body: `## Security Alert
+              
+              Automated security scan has detected vulnerabilities in the repository.
+              
+              **Scan Date:** ${new Date().toISOString()}
+              **Workflow Run:** ${context.runId}
+              **Commit:** ${context.sha}
+              
+              ### Action Required
+              1. Review the security scan artifacts
+              2. Address identified vulnerabilities
+              3. Update dependencies as recommended
+              4. Re-run security scan to verify fixes
+              
+              **Workflow:** [View Results](${context.payload.repository.html_url}/actions/runs/${context.runId})`,
+              labels: ['security', 'vulnerability', 'high-priority']
+            });
+
+  # Security scan for updated dependencies
+  verify-fixes:
+    name: Verify Security Fixes
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && contains(github.head_ref, 'security-fix')
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Test updated Python dependencies
+        run: |
+          echo "🧪 Testing updated Python dependencies..."
+          find . -name "requirements.txt" -type f | while read -r req_file; do
+            echo "Testing: $req_file"
+            pip install -r "$req_file"
+            pip-audit --requirement "$req_file" --format=text
+          done
+
+      - name: Test updated Node.js dependencies
+        run: |
+          echo "🧪 Testing updated Node.js dependencies..."
+          find . -name "package.json" -type f | while read -r pkg_file; do
+            pkg_dir=$(dirname "$pkg_file")
+            cd "$pkg_dir"
+            npm install --package-lock-only
+            npm audit --audit-level=moderate
+            cd "$GITHUB_WORKSPACE"
+          done

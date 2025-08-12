@@ -2,18 +2,17 @@
 
 # What diagrams to generate (set to false to disable)
 diagrams:
-  c4: true           # C4 Context and Container diagrams
-  uml: true          # UML class diagrams (for source code)
-  erd: true          # Entity relationship diagrams (for databases)
-  dependency: true   # Package dependency maps
+  c4: true # C4 Context and Container diagrams
+  uml: true # UML class diagrams (for source code)
+  erd: true # Entity relationship diagrams (for databases)
+  dependency: true # Package dependency maps
   infrastructure: true # Infrastructure diagrams (for IaC)
-
 # Output settings
 output:
-  formats: [png, svg]           # Image formats
-  directory: "./docs/diagrams"  # Output directory
-  theme: "enterprise"           # Diagram theme
-
+  formats: [png, svg] # Image formats
+  directory: "./docs/diagrams" # Output directory
+  theme: "enterprise" # Diagram theme
+  chart_format: "both" # Chart format: plantuml, mermaid, or both
 # Analysis settings
 analysis:
   include_external_dependencies: true
@@ -25,7 +24,6 @@ analysis:
     - build
     - dist
     - target
-
 # Integration settings (for GitHub Actions)
 github:
   auto_commit: true

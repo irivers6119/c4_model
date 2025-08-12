@@ -9,8 +9,28 @@ set -e
 INPUT_PATH=${INPUT_PATH:-"/workspace"}
 OUTPUT_PATH=${OUTPUT_PATH:-"/workspace/docs/diagrams"}
 DIAGRAM_TYPES=${DIAGRAM_TYPES:-"c4,uml,erd,dependency,infrastructure"}
+CHART_FORMAT=${CHART_FORMAT:-"both"}
 OUTPUT_FORMATS=${OUTPUT_FORMATS:-"png,svg"}
 ANALYSIS_DEPTH=${ANALYSIS_DEPTH:-"deep"}
+
+# Function to read chart format from config file
+read_chart_format_from_config() {
+    local config_file="${INPUT_PATH}/diagram-config.yml"
+    
+    # If config file exists and yq is available, read chart_format
+    if [ -f "$config_file" ] && command -v yq >/dev/null 2>&1; then
+        local config_chart_format
+        config_chart_format=$(yq eval '.output.chart_format // "both"' "$config_file" 2>/dev/null || echo "both")
+        echo "$config_chart_format"
+    else
+        echo "both"
+    fi
+}
+
+# Override CHART_FORMAT with config file value if environment variable is not set explicitly
+if [ -z "${CHART_FORMAT_SET}" ]; then
+    CHART_FORMAT=$(read_chart_format_from_config)
+fi
 
 # Color output
 GREEN='\033[0;32m'
@@ -24,6 +44,7 @@ echo "================================"
 echo "Input: $INPUT_PATH"
 echo "Output: $OUTPUT_PATH"
 echo "Types: $DIAGRAM_TYPES"
+echo "Chart Format: $CHART_FORMAT"
 echo "Formats: $OUTPUT_FORMATS"
 echo ""
 
@@ -69,6 +90,7 @@ generate_diagrams() {
             export INPUT_OUTPUT_DIR="$OUTPUT_PATH/c4"
             export INPUT_REPO_TYPE="$REPO_TYPE"
             export INPUT_LANGUAGES="$LANGUAGES"
+            export INPUT_CHART_FORMAT="$CHART_FORMAT"
             bash "$(dirname "$0")/generate-c4.sh"
             ;;
         "uml")
@@ -77,6 +99,7 @@ generate_diagrams() {
                 export INPUT_INPUT_PATH="$INPUT_PATH"
                 export INPUT_OUTPUT_DIR="$OUTPUT_PATH/uml"
                 export INPUT_LANGUAGES="$LANGUAGES"
+                export INPUT_CHART_FORMAT="$CHART_FORMAT"
                 bash "$(dirname "$0")/generate-uml.sh"
             else
                 echo -e "${YELLOW}⏭️ Skipping UML - no application code detected${NC}"
@@ -87,6 +110,7 @@ generate_diagrams() {
                 echo -e "${BLUE}📊 Generating ERD diagrams...${NC}"
                 export INPUT_INPUT_PATH="$INPUT_PATH"
                 export INPUT_OUTPUT_DIR="$OUTPUT_PATH/erd"
+                export INPUT_CHART_FORMAT="$CHART_FORMAT"
                 bash "$(dirname "$0")/generate-erd.sh"
             else
                 echo -e "${YELLOW}⏭️ Skipping ERD - no database schema detected${NC}"
@@ -97,6 +121,7 @@ generate_diagrams() {
                 echo -e "${BLUE}📊 Generating dependency diagrams...${NC}"
                 export INPUT_INPUT_PATH="$INPUT_PATH"
                 export INPUT_OUTPUT_DIR="$OUTPUT_PATH/dependencies"
+                export INPUT_CHART_FORMAT="$CHART_FORMAT"
                 bash "$(dirname "$0")/generate-dependencies.sh"
             else
                 echo -e "${YELLOW}⏭️ Skipping dependencies - no application code detected${NC}"
@@ -107,6 +132,7 @@ generate_diagrams() {
                 echo -e "${BLUE}📊 Generating infrastructure diagrams...${NC}"
                 export INPUT_INPUT_PATH="$INPUT_PATH"
                 export INPUT_OUTPUT_DIR="$OUTPUT_PATH/infrastructure"
+                export INPUT_CHART_FORMAT="$CHART_FORMAT"
                 bash "$(dirname "$0")/generate-infrastructure.sh"
             else
                 echo -e "${YELLOW}⏭️ Skipping infrastructure - no IaC detected${NC}"
