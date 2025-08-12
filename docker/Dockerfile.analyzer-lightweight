@@ -54,7 +54,6 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Copy analysis scripts
 COPY scripts/ /opt/scripts/
-COPY templates/ /opt/templates/
 
 # Set working directory
 WORKDIR /workspace

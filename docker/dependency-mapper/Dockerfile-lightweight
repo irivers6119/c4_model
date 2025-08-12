@@ -93,7 +93,7 @@ RUN chmod +x /opt/smart-analyzer.sh
 WORKDIR /workspace
 
 # Copy dependency mapper script
-COPY scripts/generate-dependencies.sh /usr/local/bin/generate-dependencies.sh
+COPY ../../scripts/generate-dependencies.sh /usr/local/bin/generate-dependencies.sh
 RUN chmod +x /usr/local/bin/generate-dependencies.sh
 
 # Set memory-efficient environment variables

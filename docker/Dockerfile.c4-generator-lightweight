@@ -34,13 +34,12 @@ COPY --from=builder /usr/lib/python3.11/site-packages /usr/lib/python3.11/site-p
 COPY --from=builder /opt/plantuml.jar /opt/plantuml.jar
 
 # Copy C4 generation scripts
-COPY c4-scripts/ /opt/c4-scripts/
-COPY c4-templates/ /opt/c4-templates/
+COPY scripts/generate-c4.sh /opt/scripts/generate-c4.sh
 
 WORKDIR /workspace
 
 # Make scripts executable
-RUN chmod +x /opt/c4-scripts/*.sh
+RUN chmod +x /opt/scripts/*.sh
 
 # Memory-optimized JVM settings
 ENV JAVA_OPTS="-Xmx256m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxRAMPercentage=75"
