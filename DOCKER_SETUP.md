@@ -90,17 +90,52 @@ The publishing workflow includes:
 
 ### Common Issues:
 
-1. **"Access Denied" Error**:
+1. **"push access denied, repository does not exist or may require authorization"**:
+   - **Solution**: Create the Docker Hub repository first
+   - Go to https://hub.docker.com/repository/create
+   - Repository name: `diagram-generator`
+   - Make it Public
+   - Verify DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets are set
+
+2. **"insufficient_scope: authorization failed"**:
+   - **Solution**: Check your access token permissions
+   - Token must have `Read, Write, Delete` permissions
+   - Recreate the token if needed
+
+3. **"Access Denied" Error**:
    - Verify DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are correctly set
    - Ensure the access token has Write permissions
+   - Check that the repository name matches exactly
 
-2. **"Repository Not Found"**:
+4. **"Repository Not Found"**:
    - Make sure the Docker Hub repository exists
    - Check the image name in the workflow matches your Docker Hub username
 
-3. **"Build Failed"**:
+5. **"Build Failed"**:
    - Check the Actions logs for specific error messages
    - Verify the Dockerfile builds successfully locally
+
+### Testing Your Setup:
+
+Test Docker Hub authentication locally:
+
+```bash
+# Set your credentials
+export DOCKERHUB_USERNAME="irivers6119"
+export DOCKERHUB_TOKEN="your-access-token"
+
+# Run the test script
+./scripts/test-dockerhub-auth.sh
+```
+
+### Verification Script:
+
+Run the setup verification in GitHub Actions:
+
+```bash
+# This runs automatically in the workflow
+./scripts/verify-dockerhub-setup.sh
+```
 
 ### Testing Locally:
 
