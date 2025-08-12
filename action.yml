@@ -63,7 +63,6 @@ runs:
         echo "✅ Dependencies installed"
 
     - name: Generate diagrams
-      id: generate
       shell: bash
       env:
         INPUT_PATH: ${{ inputs.input-path }}

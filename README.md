@@ -10,6 +10,8 @@ A GitHub Action that automatically generates architecture diagrams from your cod
 - **🤖 Zero Configuration**: Works out of the box with sensible defaults
 - **📚 Auto Documentation**: Generates comprehensive documentation with diagram links
 - **🔄 PR Integration**: Automatically comments on pull requests with generated diagrams
+- **🧹 Clean Execution**: Automatically cleans up all temporary resources and files
+- **🐳 Docker Support**: Available as Docker image for consistent execution environment
 
 ## Quick Start
 
@@ -237,6 +239,64 @@ Enable verbose logging:
     diagram-types: 'c4'
   env:
     DEBUG: 'true'
+```
+
+## Resource Management
+
+The action automatically cleans up all resources after execution:
+
+### Automatic Cleanup
+- **Temporary Files**: All `/tmp` files and directories created during execution
+- **Downloaded Dependencies**: PlantUML JARs, diagram generator scripts
+- **Package Caches**: NPM, pip, and apt caches
+- **Docker Resources**: Images, containers, and build cache (when using Docker)
+
+### Cleanup Verification
+You can verify cleanup using the included verification script:
+
+```bash
+./scripts/verify-cleanup.sh
+```
+
+### Manual Cleanup
+If needed, you can manually trigger cleanup:
+
+```bash
+# Clean temporary files
+sudo rm -rf /tmp/diagram-* /tmp/plantuml* /tmp/mermaid*
+
+# Clean package caches
+npm cache clean --force
+pip cache purge
+sudo apt-get clean && sudo apt-get autoremove -y
+
+# Clean Docker resources (if using Docker)
+docker system prune -af --volumes
+```
+
+### Cleanup Testing
+The action includes workflows to test cleanup functionality:
+
+```yaml
+name: Test Cleanup
+on:
+  workflow_dispatch:
+    inputs:
+      test_cleanup_failure:
+        description: 'Test cleanup on failure'
+        type: boolean
+        default: false
+
+jobs:
+  test-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          path: ./test/sample-repos/java-spring-boot
+          diagram-types: c4
+      # Cleanup is automatically verified
 ```
 
 ## Contributing
